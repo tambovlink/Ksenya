@@ -22,6 +22,7 @@ logger = logging.getLogger(__name__)
 CHAT_ID = int(os.getenv("CHAT_ID", "0") or 0)
 DASHBOARD_URL = (os.getenv("DASHBOARD_URL") or os.getenv("WEBHOOK_URL") or "").rstrip("/")
 MSK = timezone(timedelta(hours=3))
+HISTORY_DAYS = 14
 
 
 def _today_utc() -> str:
@@ -72,8 +73,9 @@ async def dashboard_command(update: Update, context: ContextTypes.DEFAULT_TYPE) 
     )
 
 
-async def index(request: web.Request) -> web.Response:
-    return web.FileResponse(request.app["dashboard_html"])
+async def index(request: web.Request) -> web.StreamResponse:
+    # no-store: после деплоя Telegram не должен показывать старую версию страницы.
+    return web.FileResponse(request.app["dashboard_html"], headers={"Cache-Control": "no-store"})
 
 
 async def api_data(request: web.Request) -> web.Response:
@@ -99,8 +101,9 @@ async def _collect(tg_user: dict) -> web.Response:
     if not chat_id:
         return web.json_response({"error": "CHAT_ID is not configured"}, status=503)
 
-    day = top._today()
-    since = (datetime.now(timezone.utc).date() - timedelta(days=8)).isoformat()
+    now_msk = datetime.now(MSK)
+    msk_day = now_msk.strftime("%Y-%m-%d")      # «сегодня» для графиков (как в stata.py)
+    day = top._today()                            # «сегодня» для зарплаты и «Топ день» (как в top.py)
 
     async def rows(sql: str, params: list) -> list:
         result = await db._exec(sql, params)
@@ -108,18 +111,54 @@ async def _collect(tg_user: dict) -> web.Response:
             raise RuntimeError("Database query failed")
         return list(result.rows or [])
 
-    # Existing bot counters (top.py): persistent totals and daily activity.
+    # --- Сообщения по дням (постоянная таблица stata.py, дни по МСК, без команд) ---
+    start = now_msk.date() - timedelta(days=HISTORY_DAYS - 1)
+    hist_rows = await rows(
+        """SELECT day,COUNT(*),COUNT(DISTINCT user_id)
+           FROM link_stats_messages
+           WHERE chat_id=? AND day>=? AND is_command=0
+           GROUP BY day""",
+        [chat_id, start.isoformat()],
+    )
+    hist_map = {str(r[0]): (int(r[1] or 0), int(r[2] or 0)) for r in hist_rows}
+    history = []
+    for n in range(HISTORY_DAYS):  # дни без сообщений тоже попадают на график нулями
+        d = (start + timedelta(days=n)).isoformat()
+        msgs, active = hist_map.get(d, (0, 0))
+        history.append({"day": d, "messages": msgs, "active": active})
+
+    hour_rows = await rows(
+        """SELECT CAST(strftime('%H', ts + 10800, 'unixepoch') AS INTEGER),COUNT(*)
+           FROM link_stats_messages
+           WHERE chat_id=? AND day=? AND is_command=0
+           GROUP BY 1""",
+        [chat_id, msk_day],
+    )
+    hour_map = {int(r[0]): int(r[1] or 0) for r in hour_rows}
+    hours = [{"hour": h, "messages": hour_map.get(h, 0)} for h in range(24)]
+
+    # --- Счётчики бота (top.py) ---
     total_rows = await rows("SELECT COALESCE(SUM(count),0) FROM messages WHERE chat_id=?", [chat_id])
-    today_rows = await rows("SELECT COALESCE(SUM(count),0),COUNT(DISTINCT user_id) FROM messages_day WHERE chat_id=? AND day=?",
-                            [chat_id, day])
-    history = await rows("""SELECT day,COALESCE(SUM(count),0),COUNT(DISTINCT user_id)
-                            FROM messages_day WHERE chat_id=? AND day>=?
-                            GROUP BY day ORDER BY day""", [chat_id, since])
-    member_rows = await rows("""SELECT member_count FROM link_stats_members
-                                WHERE chat_id=? ORDER BY ts DESC LIMIT 1""", [chat_id])
-    events = await rows("""SELECT action,COUNT(*) FROM link_stats_member_events
-                            WHERE chat_id=? AND day=? GROUP BY action""", [chat_id, day])
+    bot_today = await rows(
+        "SELECT COALESCE(SUM(count),0),COUNT(DISTINCT user_id) FROM messages_day WHERE chat_id=? AND day=?",
+        [chat_id, day],
+    )
+    member_rows = await rows(
+        """SELECT member_count FROM link_stats_members
+           WHERE chat_id=? ORDER BY ts DESC LIMIT 1""",
+        [chat_id],
+    )
+    events = await rows(
+        """SELECT action,COUNT(*) FROM link_stats_member_events
+           WHERE chat_id=? AND day=? GROUP BY action""",
+        [chat_id, msk_day],
+    )
     event_map = {str(r[0]): int(r[1]) for r in events}
+
+    # «Сегодня» берём из того же источника, что и график, чтобы цифры совпадали.
+    today_point = history[-1]
+    messages_today = today_point["messages"] or int(bot_today[0][0] or 0)
+    active_today = today_point["active"] or int(bot_today[0][1] or 0)
 
     user = await db.get_user(uid) or {}
     rank = await db.user_rank(chat_id, uid)
@@ -134,52 +173,69 @@ async def _collect(tg_user: dict) -> web.Response:
         tg_user.get("username") and "@" + tg_user["username"] or tg_user.get("first_name", "Участник")
     )
 
-    words_user = await rows("SELECT COALESCE(total_words,0) FROM word_totals WHERE chat_id=? AND user_id=?",
-                             [chat_id, uid])
-    words_total = await rows("SELECT COALESCE(SUM(total_words),0) FROM word_totals WHERE chat_id=?", [chat_id])
-    frequent = await rows("""SELECT word,SUM(count) amount FROM word_frequencies
-                             WHERE chat_id=? GROUP BY word ORDER BY amount DESC LIMIT 12""", [chat_id])
-    words_top = await rows("""SELECT user_id,total_words FROM word_totals WHERE chat_id=?
-                              ORDER BY total_words DESC LIMIT 10""", [chat_id])
-    word_ids = [int(r[0]) for r in words_top]
-    word_names = await db.get_user_display_names(word_ids)
+    words_user = await rows(
+        "SELECT COALESCE(total_words,0) FROM word_totals WHERE chat_id=? AND user_id=?", [chat_id, uid])
+    words_total = await rows(
+        "SELECT COALESCE(SUM(total_words),0) FROM word_totals WHERE chat_id=?", [chat_id])
+    frequent = await rows(
+        """SELECT word,SUM(count) amount FROM word_frequencies
+           WHERE chat_id=? GROUP BY word ORDER BY amount DESC LIMIT 12""",
+        [chat_id],
+    )
+    words_top = await rows(
+        """SELECT user_id,total_words FROM word_totals WHERE chat_id=?
+           ORDER BY total_words DESC LIMIT 10""",
+        [chat_id],
+    )
+    word_names = await db.get_user_display_names([int(r[0]) for r in words_top])
 
-    # Real in-memory top.py flush buffer (no fake countdown).
+    # Реальный буфер top.py (то, что ещё не записано в базу).
     buffer_messages = sum(v for (c, _u, _d), v in top._PENDING.items() if int(c) == chat_id)
     buffer_salary = sum(v for (c, _u, _d), v in top._PENDING_SALARY.items() if int(c) == chat_id)
 
-    return web.json_response({
-        "user": {
-            "id": uid,
-            "name": personal_name,
-            "rank": int(rank[1]) if rank else None,
-            "messages": int(rank[0]) if rank else 0,
-            "words": int(words_user[0][0]) if words_user else 0,
-            "balance": int(user.get("balance") or 0),
-            "salary_today": daily_salary,
-            "salary_fraction": salary_fraction,
+    def ranked(items: list, name_map: dict) -> list:
+        return [
+            {"name": name_map.get(int(r[0]), "Участник"), "count": int(r[1]), "me": int(r[0]) == uid}
+            for r in items
+        ]
+
+    return web.json_response(
+        {
+            "user": {
+                "id": uid,
+                "name": personal_name,
+                "rank": int(rank[1]) if rank else None,
+                "messages": int(rank[0]) if rank else 0,
+                "words": int(words_user[0][0]) if words_user else 0,
+                "balance": int(user.get("balance") or 0),
+                "salary_today": daily_salary,
+                "salary_fraction": salary_fraction,
+            },
+            "overview": {
+                "messages_total": int(total_rows[0][0] or 0),
+                "messages_today": messages_today,
+                "active_today": active_today,
+                "members": int(member_rows[0][0]) if member_rows else None,
+                "joins_today": event_map.get("join", 0),
+                "leaves_today": event_map.get("leave", 0),
+                "words_total": int(words_total[0][0] or 0),
+                "buffer_messages": buffer_messages,
+                "buffer_salary_fraction": buffer_salary,
+                "buffer_limit": top.FLUSH_MAX_KEYS,
+                "flush_seconds": top.FLUSH_INTERVAL_SEC,
+                "coin_name": os.getenv("BOT_COIN_NAME", "монет"),
+            },
+            "history": history,
+            "hours": hours,
+            "rank_all": ranked(top_all, names),
+            "rank_day": ranked(top_day, names),
+            "word_frequency": [{"word": str(r[0]), "count": int(r[1])} for r in frequent],
+            "word_rank": ranked(words_top, word_names),
+            "today": msk_day,
+            "updated_at": now_msk.strftime("%H:%M:%S МСК"),
         },
-        "overview": {
-            "messages_total": int(total_rows[0][0] or 0),
-            "messages_today": int(today_rows[0][0] or 0),
-            "active_today": int(today_rows[0][1] or 0),
-            "members": int(member_rows[0][0]) if member_rows else None,
-            "joins_today": event_map.get("join", 0),
-            "leaves_today": event_map.get("leave", 0),
-            "words_total": int(words_total[0][0] or 0),
-            "buffer_messages": buffer_messages,
-            "buffer_salary_fraction": buffer_salary,
-            "buffer_limit": top.FLUSH_MAX_KEYS,
-            "flush_seconds": top.FLUSH_INTERVAL_SEC,
-            "coin_name": os.getenv("BOT_COIN_NAME", "монет"),
-        },
-        "history": [{"day": str(r[0]), "messages": int(r[1] or 0), "active": int(r[2] or 0)} for r in history],
-        "rank_all": [{"name": names.get(int(r[0]), "Участник"), "count": int(r[1])} for r in top_all],
-        "rank_day": [{"name": names.get(int(r[0]), "Участник"), "count": int(r[1])} for r in top_day],
-        "word_frequency": [{"word": str(r[0]), "count": int(r[1])} for r in frequent],
-        "word_rank": [{"name": word_names.get(int(r[0]), "Участник"), "count": int(r[1])} for r in words_top],
-        "updated_at": datetime.now(MSK).strftime("%H:%M:%S МСК"),
-    })
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 def register(app) -> None:
