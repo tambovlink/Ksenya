@@ -3,6 +3,9 @@
 import os
 import re
 import logging
+import asyncio
+import signal
+from aiohttp import web
 from datetime import datetime, time as dtime, timezone
 from telegram import Update
 from telegram.request import HTTPXRequest
@@ -52,6 +55,7 @@ import my_article
 import crypto
 import giveaway
 import stata
+import dashboard
 
 
 logging.basicConfig(
@@ -640,6 +644,7 @@ def build_app() -> Application:
 
     # Статистика Tambov LINK: команда админа + сбор сообщений и событий участников.
     stata.register(app, CHAT_ID, ADMIN_ID)
+    dashboard.register(app)
 
     # AI-модерация: текст проверяется только на токсичность.
     # Фото, видео, анимации и стикеры отдельно проверяются на NSFW/NSFL.
@@ -1296,33 +1301,84 @@ def build_app() -> Application:
     return app
 
 
-def main() -> None:
+async def _serve() -> None:
+    """Один Render-порт обслуживает Telegram webhook и веб-панель."""
     if not TOKEN:
         raise SystemExit("BOT_TOKEN не задан")
-
-    if not WEBHOOK_URL:
-        raise SystemExit("WEBHOOK_URL не задан")
-
-    if not WEBHOOK_URL.startswith("https://"):
-        raise SystemExit("WEBHOOK_URL должен начинаться с https://")
+    if not WEBHOOK_URL or not WEBHOOK_URL.startswith("https://"):
+        raise SystemExit("WEBHOOK_URL должен быть публичным HTTPS URL")
 
     app = build_app()
+    stop_event = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        try:
+            loop.add_signal_handler(sig, stop_event.set)
+        except (NotImplementedError, RuntimeError):
+            pass
 
-    logger.info(
-        "Starting webhook server: port=%s public_url=%s path=/%s "
-        "admin_id_configured=%s chat_id_configured=%s chat_id=%s",
-        PORT, WEBHOOK_URL, WEBHOOK_PATH, bool(ADMIN_ID),
-        bool(CHAT_ID), CHAT_ID,
-    )
+    webhook_secret = (os.getenv("WEBHOOK_SECRET") or
+                      __import__("hashlib").sha256(TOKEN.encode()).hexdigest()[:48])
+    web_app = web.Application(client_max_size=2 * 1024 * 1024)
+    dashboard.setup_routes(web_app, os.path.join(os.path.dirname(__file__), "dashboard.html"))
 
-    app.run_webhook(
-        listen="0.0.0.0",
-        port=PORT,
-        url_path=WEBHOOK_PATH,
-        webhook_url=f"{WEBHOOK_URL}/{WEBHOOK_PATH}",
-        allowed_updates=Update.ALL_TYPES,
-        drop_pending_updates=False,
-    )
+    async def telegram_webhook(request: web.Request) -> web.Response:
+        supplied = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
+        if not __import__("hmac").compare_digest(supplied, webhook_secret):
+            return web.Response(status=403, text="Forbidden")
+        try:
+            payload = await request.json()
+            update = Update.de_json(payload, app.bot)
+        except Exception:
+            logger.exception("Invalid Telegram webhook payload")
+            return web.Response(status=400, text="Bad update")
+        await app.update_queue.put(update)
+        return web.Response(text="OK")
+
+    web_app.router.add_post("/webhook", telegram_webhook)
+    web_app.router.add_get("/health", lambda _request: web.json_response({"status": "ok"}))
+
+    runner = web.AppRunner(web_app, access_log=None)
+    try:
+        # Keep the existing PTB lifecycle/jobs, but let aiohttp serve both routes
+        # on Render's single assigned port.
+        await app.initialize()
+        await post_init(app)
+        await app.start()
+        await app.bot.set_webhook(
+            url=f"{WEBHOOK_URL}/webhook",
+            allowed_updates=Update.ALL_TYPES,
+            drop_pending_updates=False,
+            secret_token=webhook_secret,
+        )
+        await runner.setup()
+        site = web.TCPSite(runner, host="0.0.0.0", port=PORT)
+        await site.start()
+        logger.info(
+            "Tambov LINK service started: port=%s bot_webhook=%s dashboard=%s",
+            PORT, f"{WEBHOOK_URL}/webhook",
+            (os.getenv("DASHBOARD_URL") or WEBHOOK_URL).rstrip("/"),
+        )
+        await stop_event.wait()
+    finally:
+        try:
+            await runner.cleanup()
+        except Exception:
+            logger.exception("Dashboard/web server cleanup failed")
+        if app.running:
+            await app.stop()
+        try:
+            await post_shutdown(app)
+        except Exception:
+            logger.exception("Application shutdown callback failed")
+        try:
+            await app.shutdown()
+        except Exception:
+            logger.exception("Application shutdown failed")
+
+
+def main() -> None:
+    asyncio.run(_serve())
 
 
 if __name__ == "__main__":
