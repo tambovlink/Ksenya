@@ -2,817 +2,818 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Tambov LINK — Аналитика чата</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Tambov LINK — статистика чата</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
   :root {
+    color-scheme: dark;
     --bg: #000000;
     --surface: #1b1b1b;
-    --surface-hover: #242424;
+    --surface-2: #242424;
     --ink: #ffffff;
     --ink-muted: #8c8c8c;
     --border: #2c2c2c;
+    --cell-off: #3a3a3a;
+    --cell-zero: #262626;
     --radius-card: 6px;
     --radius-pill: 25px;
-    --radius-bar: 3px;
+    --pixel: 'DotGothic16', 'Roboto', monospace;
+    --text: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   }
 
-  * {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
-  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
 
   html, body {
-    background-color: var(--bg);
+    background: var(--bg);
     color: var(--ink);
-    font-family: 'Roboto', -apple-system, BlinkMacSystemFont, sans-serif;
-    font-weight: 400;
+    font-family: var(--text);
     font-size: 14px;
-    line-height: 1.4;
+    line-height: 1.45;
     -webkit-font-smoothing: antialiased;
-    min-height: 100vh;
+    -webkit-text-size-adjust: 100%;
+    min-height: 100%;
   }
+  body { padding-bottom: env(safe-area-inset-bottom, 0px); }
 
-  /* Top Navigation Bar */
+  button { font-family: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+  /* ───────── Шапка ───────── */
   .topbar {
-    height: 66px;
-    padding: 0 28px;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas: "brand tabs me";
+    align-items: center;
+    gap: 16px 24px;
+    padding: 12px 28px;
+    min-height: 66px;
     border-bottom: 1px solid var(--border);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 24px;
   }
-
-  .brand-wrap {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    padding: 6px 14px;
-    user-select: none;
-  }
-
+  .brand-wrap { grid-area: brand; position: relative; display: inline-flex; align-items: center; padding: 6px 14px; user-select: none; }
   .brand-title {
-    font-family: 'DotGothic16', monospace;
+    font-family: var(--pixel);
     font-size: 22px;
     line-height: 1;
     letter-spacing: 1px;
     text-transform: uppercase;
-    color: var(--ink);
     position: relative;
     z-index: 2;
   }
+  .garland-svg { position: absolute; inset: -4px -8px; width: calc(100% + 16px); height: calc(100% + 8px); z-index: 3; pointer-events: none; overflow: visible; }
+  .garland-bulb { animation: bulbPulse 2.4s steps(2, end) infinite; }
+  .garland-bulb:nth-child(even) { animation-delay: 1.2s; }
+  @keyframes bulbPulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
 
-  .garland-svg {
-    position: absolute;
-    inset: -4px -8px;
-    width: calc(100% + 16px);
-    height: calc(100% + 8px);
-    z-index: 3;
-    pointer-events: none;
-    overflow: visible;
-  }
-
-  .garland-bulb {
-    animation: bulbPulse 2.4s steps(2, end) infinite;
-  }
-  .garland-bulb:nth-child(even) {
-    animation-delay: 1.2s;
-  }
-
-  @keyframes bulbPulse {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.45; }
-  }
-
-  .nav-tabs {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .nav-tab {
+  .tabs { grid-area: tabs; display: flex; gap: 6px; justify-content: center; }
+  .tab {
     background: transparent;
     border: 1px solid transparent;
     color: var(--ink-muted);
-    font-family: 'Roboto', sans-serif;
     font-size: 13px;
-    padding: 6px 14px;
+    padding: 8px 16px;
     border-radius: var(--radius-pill);
     cursor: pointer;
-    transition: color 120ms, border-color 120ms, background-color 120ms;
+    white-space: nowrap;
+    transition: color 120ms, background-color 120ms;
   }
+  .tab:hover { color: var(--ink); }
+  .tab[aria-selected="true"] { background: var(--ink); color: var(--bg); font-weight: 500; }
 
-  .nav-tab:hover {
-    color: var(--ink);
-  }
+  .me { grid-area: me; display: inline-flex; align-items: center; gap: 8px; max-width: 240px; font-size: 13px; }
+  .me svg { width: 18px; height: 18px; color: var(--ink-muted); flex-shrink: 0; }
+  .me-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .me-rank { font-family: var(--pixel); font-size: 15px; color: var(--ink); }
 
-  .nav-tab.active {
-    background: var(--ink);
-    color: var(--bg);
-    font-weight: 500;
-  }
-
-  .topbar-right {
+  /* ───────── Каркас ───────── */
+  .workspace { max-width: 1200px; margin: 0 auto; padding: 24px 28px 8px; }
+  .notice {
+    max-width: 1200px;
+    margin: 16px auto 0;
+    padding: 12px 16px;
+    width: calc(100% - 56px);
+    border: 1px solid var(--ink);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+    font-size: 13px;
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 16px;
   }
 
-  .buffer-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 5px 12px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-pill);
-    font-size: 12px;
-    color: var(--ink-muted);
-    background: var(--surface);
-  }
+  .gate { max-width: 520px; margin: 18vh auto 0; padding: 0 28px; text-align: left; }
+  .gate h1 { font-family: var(--pixel); font-weight: 400; font-size: 28px; line-height: 1.2; margin-bottom: 14px; }
+  .gate p { color: var(--ink-muted); font-size: 15px; max-width: 46ch; }
 
-  .buffer-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--ink);
-    animation: pulseDot 1.6s steps(2, end) infinite;
-  }
+  h2 { font-size: 15px; font-weight: 500; }
+  .muted { color: var(--ink-muted); }
 
-  @keyframes pulseDot {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.25; }
-  }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); padding: 20px; min-width: 0; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; margin-bottom: 16px; }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+  .caption { margin-top: 12px; font-size: 12px; color: var(--ink-muted); max-width: 70ch; }
 
-  .user-chip {
-    font-size: 13px;
-    color: var(--ink);
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  /* Main Workspace */
-  .workspace {
-    max-width: 1440px;
-    margin: 0 auto;
-    padding: 24px 28px 40px;
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-  }
-
-  /* KPI Strip */
-  .kpi-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 20px;
-  }
-
-  .card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-card);
-    padding: 20px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-  }
-
-  .card-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 14px;
-  }
-
-  .card-label {
-    font-size: 12px;
-    color: var(--ink-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.6px;
-  }
-
-  .card-icon {
-    width: 18px;
-    height: 18px;
-    color: var(--ink-muted);
-    flex-shrink: 0;
-  }
-
-  .kpi-value {
-    font-family: 'DotGothic16', monospace;
-    font-size: 40px;
-    line-height: 1;
-    letter-spacing: -1px;
-    color: var(--ink);
-    margin-bottom: 8px;
-  }
-
-  .kpi-sub {
-    font-size: 12px;
-    color: var(--ink-muted);
-  }
-
-  /* Middle Row: Chart + Buffer/Salary */
-  .mid-grid {
-    display: grid;
-    grid-template-columns: 2fr 1fr;
-    gap: 20px;
-  }
-
-  .segmented {
-    display: inline-flex;
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-pill);
-    padding: 2px;
-  }
-
-  .seg-btn {
+  .segmented { display: inline-flex; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-pill); padding: 2px; }
+  .seg {
     background: transparent;
-    border: none;
+    border: 0;
     color: var(--ink-muted);
-    font-family: 'Roboto', sans-serif;
     font-size: 12px;
-    padding: 4px 12px;
+    padding: 6px 13px;
     border-radius: var(--radius-pill);
     cursor: pointer;
-    transition: background-color 120ms, color 120ms;
+    transition: color 120ms, background-color 120ms;
   }
+  .seg:hover { color: var(--ink); }
+  .seg[aria-pressed="true"] { background: var(--ink); color: var(--bg); font-weight: 500; }
 
-  .seg-btn.active {
+  .btn {
     background: var(--ink);
     color: var(--bg);
+    border: 0;
+    border-radius: var(--radius-pill);
+    padding: 7px 16px;
+    font-size: 12px;
     font-weight: 500;
-  }
-
-  /* Bar Chart */
-  .chart-wrap {
-    position: relative;
-    height: 210px;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    padding-top: 16px;
-  }
-
-  .chart-guides {
-    position: absolute;
-    inset: 16px 0 26px 0;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    pointer-events: none;
-  }
-
-  .guide-line {
-    border-bottom: 1px dashed var(--border);
-    display: flex;
-    align-items: flex-end;
-    font-size: 10px;
-    color: var(--ink-muted);
-    padding-bottom: 2px;
-  }
-
-  .bars-row {
-    position: relative;
-    z-index: 2;
-    height: 160px;
-    display: grid;
-    grid-template-columns: repeat(9, 1fr);
-    gap: 14px;
-    align-items: flex-end;
-    padding-left: 28px;
-  }
-
-  .bar-col {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    height: 100%;
-    justify-content: flex-end;
-    gap: 8px;
     cursor: pointer;
-  }
-
-  .bar-fill {
-    width: 100%;
-    max-width: 34px;
-    background: var(--ink);
-    border-radius: var(--radius-bar) var(--radius-bar) 0 0;
-    transition: height 280ms steps(6, end), opacity 120ms;
-    position: relative;
-  }
-
-  .bar-col:hover .bar-fill {
-    opacity: 0.75;
-  }
-
-  .bar-val {
-    font-size: 11px;
-    color: var(--ink-muted);
-    opacity: 0;
     transition: opacity 120ms;
   }
+  .btn:hover { opacity: .85; }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--border); }
 
-  .bar-col:hover .bar-val {
-    opacity: 1;
-  }
+  /* ───────── Обзор ───────── */
+  .overview { display: grid; gap: 20px; grid-template-columns: minmax(260px, 330px) minmax(0, 1fr); grid-template-areas: "hero days" "hero hours"; align-items: start; }
+  .hero { grid-area: hero; padding: 4px 8px 0 0; }
+  .hero-label { font-size: 13px; color: var(--ink-muted); }
+  .hero-value { font-family: var(--pixel); font-size: clamp(56px, 11vw, 88px); line-height: 1; letter-spacing: -2px; margin: 10px 0 12px; overflow-wrap: anywhere; }
+  .hero-sub { font-size: 13px; color: var(--ink-muted); max-width: 34ch; min-height: 2.9em; }
 
-  .bar-day {
-    font-size: 11px;
-    color: var(--ink-muted);
-  }
+  .facts { margin-top: 24px; border-top: 1px solid var(--border); }
+  .facts > div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .facts dt { color: var(--ink-muted); font-size: 13px; }
+  .facts dd { font-family: var(--pixel); font-size: 20px; line-height: 1.1; text-align: right; }
+  .facts dd small { font-family: var(--text); font-size: 12px; color: var(--ink-muted); margin-left: 4px; }
 
-  /* Buffer & Salary Card */
-  .stat-rows {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-  }
+  .days-card { grid-area: days; }
+  .hours-card { grid-area: hours; }
+  .peak { font-size: 12px; color: var(--ink-muted); }
 
-  .stat-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 13px;
-    padding-bottom: 10px;
-    border-bottom: 1px solid var(--border);
-  }
+  /* ───────── LED-графики ───────── */
+  .led { position: relative; width: 100%; user-select: none; -webkit-user-select: none; touch-action: pan-y; min-height: 60px; }
+  .led svg { display: block; overflow: visible; }
+  .led .grid { stroke: var(--border); stroke-width: 1; stroke-dasharray: 2 4; }
+  .led .grid.base { stroke-dasharray: none; stroke: #3a3a3a; }
+  .led .avg { stroke: var(--ink-muted); stroke-width: 1; stroke-dasharray: 5 4; opacity: .8; }
+  .led .yl { fill: var(--ink-muted); font-size: 10px; font-family: var(--text); text-anchor: end; }
+  .led .xl { fill: var(--ink-muted); font-size: 11px; font-family: var(--text); text-anchor: middle; }
+  .led .xl.sub { font-size: 10px; opacity: .75; }
+  .led .xl.hot { fill: var(--ink); font-weight: 700; }
+  .led .cell { fill: var(--cell-off); transition: fill 90ms; }
+  .led .cell.zero { fill: var(--cell-zero); }
+  .led .col.hot .cell { fill: var(--ink); }
+  .led .col.is-hover .cell { fill: #8c8c8c; }
+  .led .col.hot.is-hover .cell { fill: var(--ink); }
+  .led .hit { fill: transparent; cursor: pointer; }
+  .led svg.enter .cell { animation: cellIn 220ms steps(3, end) backwards; animation-delay: var(--d, 0ms); }
+  @keyframes cellIn { from { opacity: 0; } to { opacity: 1; } }
 
-  .stat-row:last-child {
-    border-bottom: none;
-    padding-bottom: 0;
-  }
-
-  .stat-row-label {
-    color: var(--ink-muted);
-  }
-
-  .stat-row-val {
-    color: var(--ink);
-    font-weight: 500;
-  }
-
-  .progress-track {
-    width: 100%;
-    height: 6px;
+  .tip {
+    position: absolute;
+    top: 0;
+    z-index: 5;
+    pointer-events: none;
     background: var(--bg);
-    border-radius: var(--radius-bar);
-    overflow: hidden;
-    margin-top: 8px;
-  }
-
-  .progress-fill {
-    height: 100%;
-    background: var(--ink);
-    width: 70%;
-    transition: width 300ms steps(5, end);
-  }
-
-  /* Bottom Row: Rankings & Слова */
-  .bottom-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 20px;
-  }
-
-  .rank-list {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-
-  .rank-item {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+    border: 1px solid #4a4a4a;
+    border-radius: var(--radius-card);
     padding: 8px 10px;
+    font-size: 12px;
+    line-height: 1.5;
+    white-space: nowrap;
+  }
+  .tip b { display: block; font-weight: 500; margin-bottom: 2px; }
+  .tip span { display: block; color: var(--ink-muted); }
+  .tip span.on { color: var(--ink); }
+
+  /* ───────── Списки ───────── */
+  .two { display: grid; gap: 20px; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .rank { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+  .rank-row {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
     background: var(--bg);
     border: 1px solid var(--border);
     border-radius: var(--radius-card);
-    font-size: 13px;
   }
+  .rank-row.mine { border-color: var(--ink); }
+  .pos { font-family: var(--pixel); font-size: 18px; color: var(--ink-muted); text-align: center; }
+  .rank-row.first .pos, .rank-row.mine .pos { color: var(--ink); }
+  .who { min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+  .name { display: flex; align-items: center; gap: 8px; font-size: 14px; min-width: 0; }
+  .name > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .you { flex-shrink: 0; font-size: 11px; line-height: 1; padding: 3px 7px; border-radius: var(--radius-pill); background: var(--ink); color: var(--bg); font-weight: 500; }
+  .bar { display: block; height: 4px; background: var(--surface); border-radius: 2px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: #5a5a5a; border-radius: 2px; }
+  .rank-row.first .bar i, .rank-row.mine .bar i { background: var(--ink); }
+  .cnt { font-family: var(--pixel); font-size: 18px; text-align: right; }
 
-  .rank-item.is-me {
-    border-color: var(--ink);
+  .words { display: flex; flex-direction: column; gap: 12px; }
+  .word-row { display: grid; grid-template-columns: minmax(70px, 110px) minmax(0, 1fr) auto; align-items: center; gap: 12px; font-size: 13px; }
+  .word-row .w { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .word-row .bar { height: 8px; background: var(--bg); }
+  .word-row .c { color: var(--ink-muted); text-align: right; min-width: 3ch; }
+
+  [data-panel="ratings"] .card { max-width: 820px; }
+  .empty { padding: 28px 8px; text-align: center; color: var(--ink-muted); font-size: 13px; }
+
+  /* ───────── Кошелёк ───────── */
+  .wallet { display: grid; gap: 20px; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; }
+  .big { font-family: var(--pixel); font-size: clamp(44px, 9vw, 72px); line-height: 1; letter-spacing: -1.5px; margin: 8px 0 6px; overflow-wrap: anywhere; }
+  .big small { font-size: 18px; letter-spacing: 0; margin-left: 8px; color: var(--ink-muted); font-family: var(--text); }
+  .meter { margin-top: 14px; }
+  .meter .bar { height: 10px; background: var(--bg); border: 1px solid var(--border); }
+  .meter .bar i { background: var(--ink); transition: width 300ms steps(6, end); }
+  .meter p { margin-top: 8px; font-size: 12px; color: var(--ink-muted); }
+
+  /* ───────── Низ ───────── */
+  .foot { max-width: 1200px; margin: 0 auto; padding: 8px 28px 32px; display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 12px; color: var(--ink-muted); }
+
+  /* ───────── Адаптив ───────── */
+  @media (max-width: 1000px) {
+    /* График важнее таблички фактов: на узком экране факты уезжают вниз. */
+    .overview { display: flex; flex-direction: column; align-items: stretch; }
+    .hero { display: contents; }
+    .hero-main { order: 1; }
+    .days-card { order: 2; }
+    .hours-card { order: 3; }
+    .facts { order: 4; margin-top: 4px; }
+    .hero-sub { max-width: 60ch; }
+    .two, .wallet { grid-template-columns: minmax(0, 1fr); }
   }
-
-  .rank-left {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .rank-num {
-    font-family: 'DotGothic16', monospace;
-    font-size: 16px;
-    width: 22px;
-    color: var(--ink-muted);
-  }
-
-  .rank-item.is-me .rank-num {
-    color: var(--ink);
-  }
-
-  .rank-count {
-    font-weight: 500;
-    color: var(--ink);
-  }
-
-  /* Слова frequency bars */
-  .word-freq-list {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    margin-top: 12px;
-  }
-
-  .word-row {
-    display: grid;
-    grid-template-columns: 76px 1fr 44px;
-    align-items: center;
-    gap: 10px;
-    font-size: 12px;
-  }
-
-  .word-bar-track {
-    height: 6px;
-    background: var(--bg);
-    border-radius: var(--radius-bar);
-    overflow: hidden;
-  }
-
-  .word-bar-fill {
-    height: 100%;
-    background: var(--ink);
-  }
-
-  .word-count {
-    text-align: right;
-    color: var(--ink-muted);
-  }
-
-  /* Command button */
-  .cmd-btn {
-    background: var(--ink);
-    color: var(--bg);
-    border: none;
-    border-radius: var(--radius-pill);
-    padding: 6px 14px;
-    font-family: 'Roboto', sans-serif;
-    font-size: 12px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: opacity 120ms;
-  }
-
-  .cmd-btn:hover {
-    opacity: 0.85;
-  }
-
-  .hidden {
-    display: none !important;
-  }
-
-  @media (max-width: 1100px) {
-    .kpi-grid {
-      grid-template-columns: repeat(2, 1fr);
-    }
-    .mid-grid, .bottom-grid {
-      grid-template-columns: 1fr;
-    }
-  }
-
   @media (max-width: 700px) {
-    .topbar {
-      padding: 0 18px;
-      flex-wrap: wrap;
-      height: auto;
-      padding-top: 12px;
-      padding-bottom: 12px;
-    }
-    .workspace {
-      padding: 18px;
-    }
-    .kpi-grid {
-      grid-template-columns: 1fr;
-    }
-    .nav-tabs {
-      order: 3;
-      width: 100%;
-      overflow-x: auto;
-    }
+    .topbar { grid-template-columns: 1fr auto; grid-template-areas: "brand me" "tabs tabs"; padding: 12px 16px; gap: 12px; }
+    .tabs { justify-content: flex-start; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
+    .tabs::-webkit-scrollbar { display: none; }
+    .me { max-width: 150px; }
+    .workspace { padding: 20px 16px 4px; }
+    .notice { width: calc(100% - 32px); flex-direction: column; align-items: flex-start; }
+    .card { padding: 16px; }
+    .foot { padding: 8px 16px 28px; }
+    .hero-value { margin-top: 6px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
   }
 </style>
 </head>
 <body>
 
-  <!-- Top Navigation -->
-  <header class="topbar">
-    <div class="brand-wrap">
-      <span class="brand-title">Tambov LINK</span>
-      <!-- White garland wrapping around the title -->
-      <svg class="garland-svg" viewBox="0 0 180 42" fill="none" aria-hidden="true">
-        <path d="M 4 28 Q 28 4, 56 26 T 112 22 T 176 16" stroke="#ffffff" stroke-width="1.25" stroke-linecap="round"/>
-        <path d="M 10 12 Q 44 36, 86 14 T 168 30" stroke="#ffffff" stroke-width="1" stroke-dasharray="2 3" opacity="0.7"/>
-        <circle class="garland-bulb" cx="22" cy="14" r="2.5" fill="#ffffff"/>
-        <circle class="garland-bulb" cx="56" cy="26" r="2.5" fill="#ffffff"/>
-        <circle class="garland-bulb" cx="88" cy="13" r="2.5" fill="#ffffff"/>
-        <circle class="garland-bulb" cx="118" cy="23" r="2.5" fill="#ffffff"/>
-        <circle class="garland-bulb" cx="152" cy="16" r="2.5" fill="#ffffff"/>
-        <circle class="garland-bulb" cx="170" cy="28" r="2" fill="#ffffff"/>
-      </svg>
-    </div>
+<header class="topbar">
+  <div class="brand-wrap">
+    <span class="brand-title">Tambov LINK</span>
+    <svg class="garland-svg" viewBox="0 0 180 42" fill="none" aria-hidden="true">
+      <path d="M 4 28 Q 28 4, 56 26 T 112 22 T 176 16" stroke="#ffffff" stroke-width="1.25" stroke-linecap="round"/>
+      <path d="M 10 12 Q 44 36, 86 14 T 168 30" stroke="#ffffff" stroke-width="1" stroke-dasharray="2 3" opacity="0.7"/>
+      <circle class="garland-bulb" cx="22" cy="14" r="2.5" fill="#ffffff"/>
+      <circle class="garland-bulb" cx="56" cy="26" r="2.5" fill="#ffffff"/>
+      <circle class="garland-bulb" cx="88" cy="13" r="2.5" fill="#ffffff"/>
+      <circle class="garland-bulb" cx="118" cy="23" r="2.5" fill="#ffffff"/>
+      <circle class="garland-bulb" cx="152" cy="16" r="2.5" fill="#ffffff"/>
+      <circle class="garland-bulb" cx="170" cy="28" r="2" fill="#ffffff"/>
+    </svg>
+  </div>
 
-    <nav class="nav-tabs" aria-label="Разделы">
-      <button class="nav-tab active" data-view="all">Обзор</button>
-      <button class="nav-tab" data-view="ratings">Рейтинги</button>
-      <button class="nav-tab" data-view="words">Слова</button>
-      <button class="nav-tab" data-view="salary">Начисления</button>
-    </nav>
+  <nav class="tabs" role="tablist" aria-label="Разделы" id="tabs">
+    <button class="tab" role="tab" data-view="overview" aria-selected="true">Обзор</button>
+    <button class="tab" role="tab" data-view="ratings" aria-selected="false">Рейтинги</button>
+    <button class="tab" role="tab" data-view="words" aria-selected="false">Слова</button>
+    <button class="tab" role="tab" data-view="wallet" aria-selected="false">Кошелёк</button>
+  </nav>
 
-    <div class="topbar-right">
-      <div class="buffer-pill" title="Учёт активности через буфер (top.py)">
-        <span class="buffer-dot"></span>
-        <span id="buffer-status">top.py · подключение…</span>
+  <div class="me" id="me">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>
+    <span class="me-name" id="me-name">Загрузка…</span>
+    <span class="me-rank" id="me-rank"></span>
+  </div>
+</header>
+
+<div class="notice" id="notice" role="alert" hidden>
+  <span id="notice-text"></span>
+  <button class="btn ghost" id="notice-retry" type="button">Повторить</button>
+</div>
+
+<section class="gate" id="gate" hidden>
+  <h1>Панель открывается из Telegram</h1>
+  <p>Напиши боту в личные сообщения команду /dashboard и нажми кнопку «Открыть Tambov LINK». Так бот узнает, кто ты, и покажет твоё место в рейтинге.</p>
+</section>
+
+<main class="workspace" id="app">
+
+  <!-- ОБЗОР -->
+  <section role="tabpanel" data-panel="overview">
+    <div class="overview">
+      <div class="hero">
+        <div class="hero-main">
+          <p class="hero-label">Сообщений сегодня</p>
+          <p class="hero-value" id="hero-today">—</p>
+          <p class="hero-sub" id="hero-sub"></p>
+        </div>
+        <dl class="facts">
+          <div><dt>Активных сегодня</dt><dd id="f-active">—</dd></div>
+          <div><dt>Участников в чате</dt><dd id="f-members">—</dd></div>
+          <div><dt>Вступили сегодня</dt><dd id="f-joins">—</dd></div>
+          <div><dt>Вышли сегодня</dt><dd id="f-leaves">—</dd></div>
+          <div><dt>Сообщений за всё время</dt><dd id="f-total">—</dd></div>
+        </dl>
       </div>
-      <div class="user-chip">
-        <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>
-        <span id="user-chip-name">Telegram · вход…</span>
-      </div>
+
+      <article class="card days-card">
+        <header class="card-head">
+          <h2>Активность по дням</h2>
+          <div class="controls">
+            <div class="segmented" role="group" aria-label="Что показывать">
+              <button class="seg" type="button" data-metric="messages" aria-pressed="true">Сообщения</button>
+              <button class="seg" type="button" data-metric="active" aria-pressed="false">Участники</button>
+            </div>
+            <div class="segmented" role="group" aria-label="Период">
+              <button class="seg" type="button" data-range="7" aria-pressed="false">7 дней</button>
+              <button class="seg" type="button" data-range="14" aria-pressed="true">14 дней</button>
+            </div>
+          </div>
+        </header>
+        <div class="led" id="chart-days"></div>
+        <p class="caption" id="days-caption"></p>
+      </article>
+
+      <article class="card hours-card">
+        <header class="card-head">
+          <h2>Сегодня по часам</h2>
+          <span class="peak" id="hours-peak"></span>
+        </header>
+        <div class="led" id="chart-hours"></div>
+      </article>
     </div>
-  </header>
+  </section>
 
-  <!-- Main App Workspace -->
-  <main class="workspace">
-    <div class="kpi-sub" id="connection-status">Проверяем подключение к боту…</div>
+  <!-- РЕЙТИНГИ -->
+  <section role="tabpanel" data-panel="ratings" hidden>
+    <article class="card">
+      <header class="card-head">
+        <h2 id="rank-title">Рейтинг по сообщениям</h2>
+        <div class="segmented" role="group" aria-label="Период рейтинга">
+          <button class="seg" type="button" data-rank="all" aria-pressed="true">За всё время</button>
+          <button class="seg" type="button" data-rank="day" aria-pressed="false">Сегодня</button>
+        </div>
+      </header>
+      <ol class="rank" id="rank-list"></ol>
+      <p class="caption" id="rank-me"></p>
+    </article>
+  </section>
 
-    <!-- KPI Strip -->
-    <section class="kpi-grid" data-section="kpi">
+  <!-- СЛОВА -->
+  <section role="tabpanel" data-panel="words" hidden>
+    <div class="two">
       <article class="card">
-        <div class="card-header">
-          <span class="card-label">Личное место</span>
-          <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3"/></svg>
-        </div>
-        <div class="kpi-value" id="kpi-rank">—</div>
-        <div class="kpi-sub">В рейтинге «Топ все»</div>
+        <header class="card-head"><h2>Любимые слова чата</h2><span class="peak" id="words-total"></span></header>
+        <div class="words" id="word-freq"></div>
       </article>
-
       <article class="card">
-        <div class="card-header">
-          <span class="card-label">Всего сообщений</span>
-          <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-        </div>
-        <div class="kpi-value" id="kpi-total">—</div>
-        <div class="kpi-sub">За всё время</div>
+        <header class="card-head"><h2>Кто пишет больше всех</h2><span class="peak" id="words-mine"></span></header>
+        <ol class="rank" id="word-rank"></ol>
       </article>
+    </div>
+  </section>
 
+  <!-- КОШЕЛЁК -->
+  <section role="tabpanel" data-panel="wallet" hidden>
+    <div class="wallet">
       <article class="card">
-        <div class="card-header">
-          <span class="card-label">За день</span>
-          <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        <p class="muted">Твой баланс</p>
+        <p class="big" id="w-balance">—</p>
+        <div class="meter">
+          <div class="bar"><i id="w-meter" style="width:0"></i></div>
+          <p id="w-meter-text"></p>
         </div>
-        <div class="kpi-value" id="kpi-today">—</div>
-        <div class="kpi-sub" id="today-sub">Сегодня в чате</div>
       </article>
-
       <article class="card">
-        <div class="card-header">
-          <span class="card-label">Зарплата</span>
-          <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 8h3a2 2 0 0 1 0 4h-3v5M9 12h4M9 15h3"/></svg>
-        </div>
-        <div class="kpi-value" id="kpi-salary">— coins</div>
-        <div class="kpi-sub">Выплачено за активность</div>
+        <p class="muted">Заработано сегодня</p>
+        <p class="big" id="w-today">—</p>
+        <p class="caption" id="w-note"></p>
       </article>
-    </section>
+    </div>
+  </section>
+</main>
 
-    <!-- Middle Row: Activity Chart + Buffer/Salary -->
-    <section class="mid-grid" data-section="charts">
-      <article class="card">
-        <div class="card-header">
-          <span class="card-label" id="chart-title">Количество сообщений за день</span>
-          <div class="segmented">
-            <button class="seg-btn active" data-chart="daily">За день</button>
-            <button class="seg-btn" data-chart="total">Общее</button>
-          </div>
-        </div>
-
-        <div class="chart-wrap">
-          <div class="chart-guides">
-            <div class="guide-line"><span id="guide-max">60</span></div>
-            <div class="guide-line"><span id="guide-mid">30</span></div>
-            <div class="guide-line"><span>0</span></div>
-          </div>
-          <div class="bars-row" id="bars-row">
-            <!-- Populated by JS -->
-          </div>
-        </div>
-      </article>
-
-      <article class="card" data-section="salary">
-        <div class="card-header">
-          <span class="card-label">Начисления и буфер · top.py</span>
-          <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>
-        </div>
-
-        <div class="stat-rows">
-          <div class="stat-row">
-            <span class="stat-row-label">Тариф активности</span>
-            <span class="stat-row-val">20 долей / сообщение</span>
-          </div>
-          <div class="stat-row">
-            <span class="stat-row-label">Начислено сегодня</span>
-            <span class="stat-row-val" id="salary-today">— coins</span>
-          </div>
-          <div class="stat-row">
-            <span class="stat-row-label">Запись в базу (top.py)</span>
-            <span class="stat-row-val" id="buffer-count">—</span>
-          </div>
-        </div>
-
-        <div>
-          <div class="progress-track">
-            <div class="progress-fill" id="buffer-bar"></div>
-          </div>
-          <div class="stat-rows" style="margin-top:14px;">
-          <div class="stat-row"><span class="stat-row-label">Участников в чате</span><span class="stat-row-val" id="members-count">—</span></div>
-          <div class="stat-row"><span class="stat-row-label">Активных сегодня</span><span class="stat-row-val" id="active-count">—</span></div>
-        </div>
-        <div class="kpi-sub" id="salary-rate-note" style="margin-top: 8px;">Данные будут получены из top.py</div>
-        </div>
-      </article>
-    </section>
-
-    <!-- Bottom Row: Rankings + Слова -->
-    <section class="bottom-grid" data-section="bottom">
-      <!-- Рейтинг Топ все / Топ день -->
-      <article class="card" data-section="ratings">
-        <div class="card-header">
-          <span class="card-label" id="rank-title">Рейтинг «Топ все»</span>
-          <div class="segmented">
-            <button class="seg-btn active" data-rank="all">Топ все</button>
-            <button class="seg-btn" data-rank="day">Топ день</button>
-          </div>
-        </div>
-
-        <div class="rank-list" id="rank-list"><div class="kpi-sub">Загрузка рейтинга…</div></div>
-      </article>
-
-      <!-- Статистика слов (Слова) -->
-      <article class="card" data-section="words">
-        <div class="card-header">
-          <span class="card-label">Статистика слов</span>
-          <button class="cmd-btn" id="cmd-words-all">слова все</button>
-        </div>
-
-        <div class="stat-rows" style="margin-bottom: 12px;">
-          <div class="stat-row">
-            <span class="stat-row-label">Слов за всё время</span>
-            <span class="stat-row-val" id="words-total">—</span>
-          </div>
-          <div class="stat-row">
-            <span class="stat-row-label">Частое слово</span>
-            <span class="stat-row-val" id="words-favorite">—</span>
-          </div>
-        </div>
-
-        <div class="card-label" style="margin-bottom: 4px;">Частота отдельных слов</div>
-        <div class="word-freq-list" id="word-freq-list">
-          <!-- Populated by JS -->
-        </div>
-      </article>
-
-      <!-- Общий рейтинг участников по количеству слов -->
-      <article class="card" data-section="words">
-        <div class="card-header">
-          <span class="card-label">Рейтинг по словам · Слова</span>
-          <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-        </div>
-
-        <div class="rank-list" id="word-rank-list"><div class="kpi-sub">Загрузка рейтинга…</div></div>
-      </article>
-    </section>
-
-  </main>
+<footer class="foot" id="foot">
+  <span id="updated">Загружаем данные…</span>
+  <button class="btn ghost" id="refresh" type="button">Обновить</button>
+</footer>
 
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>
 (() => {
-  const tg = window.Telegram?.WebApp;
+  'use strict';
+
+  const tg = window.Telegram && window.Telegram.WebApp;
   const $ = id => document.getElementById(id);
-  const number = n => Number(n || 0).toLocaleString('ru-RU');
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  if (tg) { tg.ready(); tg.expand(); }
-  const initData = tg?.initData || '';
+  const NF = new Intl.NumberFormat('ru-RU');
+  const num = n => NF.format(Math.round(Number(n) || 0));
+  const WEEKDAY = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  function plural(n, forms) {
+    const a = Math.abs(n) % 100, b = a % 10;
+    if (a > 10 && a < 20) return forms[2];
+    if (b > 1 && b < 5) return forms[1];
+    if (b === 1) return forms[0];
+    return forms[2];
+  }
+  const parseDay = s => new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
+  function longDate(s) {
+    try { return parseDay(s).toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }); }
+    catch (e) { return s; }
+  }
+  // «Красивый» верх шкалы: делится пополам без дробей.
+  function niceMax(v) {
+    if (v <= 4) return 4;
+    const p = Math.pow(10, Math.floor(Math.log10(v)));
+    for (const k of [1, 2, 3, 4, 6, 8, 10]) if (k * p >= v) return k * p;
+    return 10 * p;
+  }
+
+  const state = { data: null, metric: 'messages', range: 14, rank: 'all', view: 'overview', loading: false, animate: true };
+
+  /* ───────── Вход через Telegram ───────── */
+  if (tg) {
+    try { tg.ready(); tg.expand(); tg.setHeaderColor && tg.setHeaderColor('#000000'); tg.setBackgroundColor && tg.setBackgroundColor('#000000'); } catch (e) {}
+  }
+  const initData = (tg && tg.initData) || '';
   if (!initData) {
-    document.body.insertAdjacentHTML('afterbegin',
-      '<div style="padding:18px;background:#1b1b1b;color:white;text-align:center">Открой эту панель через команду /dashboard в боте Tambov LINK.</div>');
+    $('gate').hidden = false;
+    $('app').hidden = true;
+    $('foot').hidden = true;
+    $('tabs').hidden = true;
+    $('me').hidden = true;
     return;
   }
+
+  /* ───────── LED-график ───────── */
+  // items: [{value, hot, label, label2, tip:{title, lines:[{text, on}]}}]
+  function drawLed(host, items, o) {
+    const W = host.clientWidth;
+    if (!W) return;                       // вкладка скрыта: нарисуем при показе
+    const H = o.height, L = 44, R = 6, T = 8, B = o.bottom;
+    const pw = W - L - R, ph = H - T - B, n = items.length;
+    const cw = pw / n;
+    const rows = Math.max(4, Math.round(ph / 10));
+    const pitch = ph / rows, gap = Math.min(2, pitch * 0.25), ch = Math.max(1.5, pitch - gap);
+    const bw = Math.max(3, Math.min(cw * 0.72, o.maxBar));
+    const every = o.labelEvery ? o.labelEvery(cw) : 1;
+
+    let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="' + o.aria + '"' + (o.animate ? ' class="enter"' : '') + '>';
+
+    o.ticks.forEach(t => {
+      const y = T + ph * (1 - t);
+      s += '<line class="grid' + (t === 0 ? ' base' : '') + '" x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '"/>';
+      s += '<text class="yl" x="' + (L - 8) + '" y="' + (y + 3.5) + '">' + num(o.max * t) + '</text>';
+    });
+    if (o.avg > 0) {
+      const y = T + ph * (1 - Math.min(1, o.avg / o.max));
+      s += '<line class="avg" x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '"/>';
+    }
+
+    items.forEach((it, i) => {
+      const cx = L + cw * (i + 0.5), x = cx - bw / 2;
+      const filled = it.value > 0 ? Math.min(rows, Math.max(1, Math.round(it.value / o.max * rows))) : 0;
+      s += '<g class="col' + (it.hot ? ' hot' : '') + '" data-i="' + i + '">';
+      if (!filled) {
+        s += '<rect class="cell zero" x="' + x + '" y="' + (T + ph - 2) + '" width="' + bw + '" height="2" rx="1"/>';
+      }
+      for (let r = 0; r < filled; r++) {
+        const y = T + ph - (r + 1) * pitch + gap / 2;
+        s += '<rect class="cell" x="' + x + '" y="' + y + '" width="' + bw + '" height="' + ch + '" rx="1" style="--d:' + Math.min(900, i * 14 + r * 11) + 'ms"/>';
+      }
+      s += '<rect class="hit" x="' + (cx - cw / 2) + '" y="' + T + '" width="' + cw + '" height="' + (ph + B) + '"/>';
+      if (it.label && (n - 1 - i) % every === 0) {
+        s += '<text class="xl' + (it.hot ? ' hot' : '') + '" x="' + cx + '" y="' + (T + ph + 15) + '">' + it.label + '</text>';
+        if (it.label2) s += '<text class="xl sub' + (it.hot ? ' hot' : '') + '" x="' + cx + '" y="' + (T + ph + 28) + '">' + it.label2 + '</text>';
+      }
+      s += '</g>';
+    });
+    s += '</svg><div class="tip" hidden></div>';
+    host.innerHTML = s;
+    host._items = items;
+    host._geom = { L, cw, W };
+    bindTip(host);
+  }
+
+  function bindTip(host) {
+    if (host._bound) return;
+    host._bound = true;
+    let current = -1;
+    const hide = () => {
+      const tip = host.querySelector('.tip');
+      if (tip) tip.hidden = true;
+      host.querySelectorAll('.col.is-hover').forEach(g => g.classList.remove('is-hover'));
+      current = -1;
+    };
+    const show = e => {
+      const g = e.target.closest && e.target.closest('.col');
+      if (!g || !host._items) return;
+      const i = +g.dataset.i;
+      if (i === current) return;
+      hide();
+      current = i;
+      g.classList.add('is-hover');
+      const it = host._items[i];
+      const tip = host.querySelector('.tip');
+      tip.textContent = '';
+      tip.append(el('b', '', it.tip.title));
+      it.tip.lines.forEach(l => tip.append(el('span', l.on ? 'on' : '', l.text)));
+      tip.hidden = false;
+      const { L, cw, W } = host._geom;
+      const cx = L + cw * (i + 0.5);
+      const w = tip.offsetWidth;
+      tip.style.left = Math.max(0, Math.min(W - w, cx - w / 2)) + 'px';
+    };
+    host.addEventListener('pointermove', show);
+    host.addEventListener('pointerdown', show);
+    host.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hide(); });
+    document.addEventListener('pointerdown', e => { if (!host.contains(e.target)) hide(); });
+  }
+
+  function renderDays() {
+    const host = $('chart-days');
+    const d = state.data;
+    if (!d || !host.clientWidth) return;
+    const list = d.history.slice(-state.range);
+    const m = state.metric;
+    const past = list.slice(0, -1);
+    const avg = past.length ? past.reduce((a, p) => a + p[m], 0) / past.length : 0;
+    const max = niceMax(Math.max(1, ...list.map(p => p[m])));
+    const items = list.map((p, i) => ({
+      value: p[m],
+      hot: i === list.length - 1,
+      label: String(+p.day.slice(8)),
+      label2: WEEKDAY[parseDay(p.day).getDay()],
+      tip: {
+        title: longDate(p.day) + (i === list.length - 1 ? ' (сегодня)' : ''),
+        lines: [
+          { text: num(p.messages) + ' ' + plural(p.messages, ['сообщение', 'сообщения', 'сообщений']), on: m === 'messages' },
+          { text: num(p.active) + ' ' + plural(p.active, ['участник', 'участника', 'участников']) + ' писали', on: m === 'active' },
+        ],
+      },
+    }));
+    const narrow = host.clientWidth < 480;
+    drawLed(host, items, {
+      height: narrow ? 200 : 240, bottom: 36, max, avg, maxBar: 34,
+      ticks: [0, 0.5, 1],
+      labelEvery: cw => (cw >= 26 ? 1 : cw >= 17 ? 2 : 3),
+      animate: state.animate,
+      aria: m === 'messages' ? 'Сообщения по дням' : 'Активные участники по дням',
+    });
+    const unit = m === 'messages' ? 'сообщений' : 'участников';
+    $('days-caption').textContent = past.length && avg > 0
+      ? 'Сегодня выделено белым, день ещё не закончился. Пунктир показывает среднее по прошлым дням: ' + num(avg) + ' ' + unit + ' в день.'
+      : 'Сегодня выделено белым. Когда накопится несколько дней, здесь появится среднее значение.';
+  }
+
+  function renderHours() {
+    const host = $('chart-hours');
+    const d = state.data;
+    if (!d || !host.clientWidth) return;
+    const nowH = parseInt(String(d.updated_at).slice(0, 2), 10);
+    const vals = d.hours.map(h => h.messages);
+    const maxV = Math.max(0, ...vals);
+    const items = d.hours.map(h => {
+      const hh = String(h.hour).padStart(2, '0');
+      return {
+        value: h.messages,
+        hot: h.hour === nowH,
+        label: h.hour % 6 === 0 ? hh : '',
+        tip: {
+          title: hh + ':00–' + String((h.hour + 1) % 24).padStart(2, '0') + ':00 по МСК',
+          lines: [{ text: num(h.messages) + ' ' + plural(h.messages, ['сообщение', 'сообщения', 'сообщений']), on: true }],
+        },
+      };
+    });
+    drawLed(host, items, {
+      height: 140, bottom: 24, max: niceMax(Math.max(1, maxV)), avg: 0, maxBar: 22,
+      ticks: [0, 1], animate: state.animate, aria: 'Сообщения сегодня по часам',
+    });
+    $('hours-peak').textContent = maxV > 0
+      ? 'Пик: ' + String(vals.indexOf(maxV)).padStart(2, '0') + ':00, ' + num(maxV) + ' ' + plural(maxV, ['сообщение', 'сообщения', 'сообщений'])
+      : 'Сегодня пока тихо';
+  }
+
+  function renderCharts() { renderDays(); renderHours(); }
+
+  /* ───────── Остальные блоки ───────── */
+  function renderOverview() {
+    const d = state.data, o = d.overview, h = d.history;
+    $('hero-today').textContent = num(o.messages_today);
+    const yest = h.length > 1 ? h[h.length - 2].messages : 0;
+    const prev = h.slice(-8, -1);
+    const avg = prev.length ? prev.reduce((a, p) => a + p.messages, 0) / prev.length : 0;
+    $('hero-sub').textContent = avg > 0
+      ? 'Вчера было ' + num(yest) + '. За прошлую неделю в среднем ' + num(avg) + ' в день.'
+      : 'История накапливается: сравнение появится через пару дней.';
+    $('f-active').textContent = num(o.active_today);
+    $('f-members').textContent = o.members === null ? 'нет данных' : num(o.members);
+    $('f-joins').textContent = num(o.joins_today);
+    $('f-leaves').textContent = num(o.leaves_today);
+    $('f-total').textContent = num(o.messages_total);
+  }
+
+  function rankList(host, items, emptyText) {
+    host.textContent = '';
+    if (!items || !items.length) {
+      const li = el('li', 'empty', emptyText);
+      host.append(li);
+      return;
+    }
+    const max = Math.max(1, ...items.map(x => x.count));
+    items.forEach((it, i) => {
+      const li = el('li', 'rank-row' + (i === 0 ? ' first' : '') + (it.me ? ' mine' : ''));
+      li.append(el('span', 'pos', String(i + 1)));
+      const who = el('div', 'who');
+      const name = el('div', 'name');
+      name.append(el('span', '', it.name));
+      if (it.me) name.append(el('span', 'you', 'ты'));
+      const bar = el('span', 'bar');
+      const fill = document.createElement('i');
+      fill.style.width = Math.max(2, it.count / max * 100) + '%';
+      bar.append(fill);
+      who.append(name, bar);
+      li.append(who, el('span', 'cnt', num(it.count)));
+      host.append(li);
+    });
+  }
+
+  function renderRatings() {
+    const d = state.data;
+    const day = state.rank === 'day';
+    $('rank-title').textContent = day ? 'Рейтинг за сегодня' : 'Рейтинг за всё время';
+    rankList($('rank-list'), day ? d.rank_day : d.rank_all,
+      day ? 'Сегодня ещё никто не писал. Рейтинг появится после первых сообщений.' : 'Рейтинг появится, когда в чате накопятся сообщения.');
+    const list = day ? d.rank_day : d.rank_all;
+    const inList = list.some(x => x.me);
+    let note = '';
+    if (!inList) {
+      if (!day && d.user.rank) note = 'Твоё место: ' + d.user.rank + '-е, ' + num(d.user.messages) + ' ' + plural(d.user.messages, ['сообщение', 'сообщения', 'сообщений']) + '.';
+      else if (day) note = 'Тебя нет в списке за сегодня: напиши что-нибудь в чат, и ты появишься в рейтинге.';
+      else note = 'Тебя пока нет в рейтинге. Он появится после первых сообщений в чате.';
+    }
+    $('rank-me').textContent = note;
+    $('rank-me').hidden = !note;
+  }
+
+  function renderWords() {
+    const d = state.data, o = d.overview;
+    $('words-total').textContent = num(o.words_total) + ' ' + plural(o.words_total, ['слово', 'слова', 'слов']) + ' всего';
+    $('words-mine').textContent = 'у тебя ' + num(d.user.words);
+    const box = $('word-freq');
+    box.textContent = '';
+    if (!d.word_frequency.length) {
+      box.append(el('div', 'empty', 'Слова появятся, когда участники напишут побольше сообщений.'));
+    } else {
+      const max = Math.max(1, ...d.word_frequency.map(x => x.count));
+      d.word_frequency.forEach(w => {
+        const row = el('div', 'word-row');
+        const bar = el('span', 'bar');
+        const fill = document.createElement('i');
+        fill.style.width = Math.max(2, w.count / max * 100) + '%';
+        bar.append(fill);
+        row.append(el('span', 'w', w.word), bar, el('span', 'c', num(w.count)));
+        box.append(row);
+      });
+    }
+    rankList($('word-rank'), d.word_rank, 'Рейтинг появится после первых сообщений с текстом.');
+  }
+
+  function renderWallet() {
+    const d = state.data, u = d.user, coin = d.overview.coin_name;
+    $('w-balance').textContent = num(u.balance);
+    $('w-balance').append(el('small', '', coin));
+    $('w-today').textContent = '+' + num(u.salary_today);
+    $('w-today').append(el('small', '', coin));
+    const frac = Math.max(0, Math.min(99, u.salary_fraction || 0));
+    $('w-meter').style.width = frac + '%';
+    $('w-meter-text').textContent = 'До следующей монеты: ' + frac + ' из 100 долей.';
+    $('w-note').textContent = 'За каждое подходящее сообщение начисляется 20 долей, а 100 долей равны одной монете. Выплата идёт из казны бота.';
+  }
+
+  function renderMe() {
+    const u = state.data.user;
+    $('me-name').textContent = u.name;
+    $('me-rank').textContent = u.rank ? '#' + u.rank : '';
+  }
+
+  function render() {
+    renderMe(); renderOverview(); renderRatings(); renderWords(); renderWallet();
+    renderCharts();
+    state.animate = false;               // анимация сборки графика только при первом показе и по клику
+    $('updated').textContent = 'Обновлено в ' + state.data.updated_at;
+  }
+
+  /* ───────── Загрузка ───────── */
+  function showNotice(text, retry) {
+    $('notice-text').textContent = text;
+    $('notice-retry').hidden = !retry;
+    $('notice').hidden = false;
+  }
+  const hideNotice = () => { $('notice').hidden = true; };
+
   async function load() {
+    if (state.loading) return;
+    state.loading = true;
+    $('refresh').disabled = true;
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 20000);
     try {
-      const response = await fetch('/api/dashboard', {headers:{Authorization:'tma '+initData}});
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Ошибка авторизации');
-      render(data);
-      $('connection-status').textContent = 'Обновлено · ' + data.updated_at;
+      const res = await fetch('/api/dashboard', { headers: { Authorization: 'tma ' + initData }, cache: 'no-store', signal: ctl.signal });
+      let body = null;
+      try { body = await res.json(); } catch (e) {}
+      if (!res.ok) {
+        const err = new Error((body && body.error) || ('Ошибка сервера ' + res.status));
+        err.status = res.status;
+        throw err;
+      }
+      state.data = body;
+      state.lastOk = Date.now();
+      hideNotice();
+      render();
     } catch (e) {
-      $('connection-status').textContent = e.message || 'Не удалось получить данные';
+      let msg;
+      if (e.status === 401) msg = 'Сессия Telegram истекла. Закрой панель и открой её снова кнопкой из команды /dashboard.';
+      else if (e.status) msg = e.message;
+      else msg = 'Нет связи с ботом. Проверь интернет и нажми «Повторить».';
+      if (state.data) msg += ' Показаны данные от ' + state.data.updated_at + '.';
+      showNotice(msg, e.status !== 401);
+    } finally {
+      clearTimeout(timer);
+      state.loading = false;
+      $('refresh').disabled = false;
     }
   }
-  function makeRank(container, items, suffix='') {
-    container.innerHTML = '';
-    if (!items?.length) { container.innerHTML='<div class="kpi-sub">Данных пока нет</div>'; return; }
-    items.forEach((item,i) => {
-      const row=document.createElement('div'); row.className='rank-item';
-      const left=document.createElement('div'); left.className='rank-left';
-      const pos=document.createElement('span'); pos.className='rank-num'; pos.textContent=i+1;
-      const name=document.createElement('span'); name.textContent=item.name;
-      const count=document.createElement('span'); count.className='rank-count'; count.textContent=number(item.count)+suffix;
-      left.append(pos,name); row.append(left,count); container.append(row);
-    });
+
+  /* ───────── Управление ───────── */
+  function setPressed(selector, attr, value) {
+    document.querySelectorAll(selector).forEach(b => b.setAttribute('aria-pressed', String(b.dataset[attr] === String(value))));
   }
-  function renderWords(items) {
-    const box=$('word-freq-list'); box.innerHTML='';
-    if(!items?.length){box.textContent='Статистика начнёт отображаться после накопления данных.';return;}
-    const max=Math.max(1,...items.map(x=>x.count));
-    items.forEach(w=>{
-      const row=document.createElement('div');row.className='word-row';
-      const word=document.createElement('span');word.textContent=w.word;
-      const track=document.createElement('div');track.className='word-bar-track';
-      const fill=document.createElement('div');fill.className='word-bar-fill';fill.style.width=(w.count/max*100)+'%';track.append(fill);
-      const count=document.createElement('span');count.className='word-count';count.textContent=number(w.count);
-      row.append(word,track,count);box.append(row);
-    });
-  }
-  function renderChart(history, mode) {
-    const values=history.map(x=>mode==='total'?x.messages:x.messages);
-    const max=Math.max(1,...values);
-    $('guide-max').textContent=number(max);
-    $('guide-mid').textContent=number(Math.round(max/2));
-    const row=$('bars-row');row.innerHTML='';
-    history.slice(-9).forEach(item=>{
-      const col=document.createElement('div');col.className='bar-col';
-      col.title=item.day+': '+number(item.messages)+' сообщений · '+number(item.active)+' активных';
-      const val=document.createElement('span');val.className='bar-val';val.textContent=number(item.messages);
-      const bar=document.createElement('div');bar.className='bar-fill';bar.style.height=Math.max(3,item.messages/max*100)+'%';
-      const day=document.createElement('span');day.className='bar-day';day.textContent=item.day.slice(8);
-      col.append(val,bar,day);row.append(col);
-    });
-  }
-  function render(data) {
-    const u=data.user,o=data.overview;
-    $('user-chip-name').textContent=u.name+' · '+(u.rank?'#'+u.rank:'без места');
-    $('kpi-rank').textContent=u.rank?'#'+u.rank:'—';
-    $('kpi-total').textContent=number(o.messages_total);
-    $('kpi-today').textContent = number(o.messages_today);
-    $('today-sub').textContent = number(o.active_today) + ' активных · ' +
-      number(o.joins_today) + ' вступили / ' + number(o.leaves_today) + ' вышли';
-    $('members-count').textContent =
-      o.members === null ? 'нет снимка' : number(o.members);
-    $('active-count').textContent = number(o.active_today);
-    $('kpi-salary').textContent=number(u.salary_today)+' '+o.coin_name;
-    $('salary-today').textContent='+'+number(u.salary_today)+' '+o.coin_name;
-    $('words-total').textContent=number(o.words_total);
-    $('words-favorite').textContent=data.word_frequency?.length?('«'+data.word_frequency[0].word+'» ('+number(data.word_frequency[0].count)+')'):'—';
-    $('buffer-count').textContent=number(o.buffer_messages)+' / '+number(o.buffer_limit);
-    $('buffer-status').textContent='top.py · буфер: '+number(o.buffer_messages)+' · '+number(o.buffer_salary_fraction)+' долей';
-    $('buffer-bar').style.width=Math.min(100,o.buffer_messages/Math.max(1,o.buffer_limit)*100)+'%';
-    $('rank-title').textContent='Рейтинг «Топ все»';
-    makeRank($('rank-list'),data.rank_all);
-    makeRank($('word-rank-list'),data.word_rank,' слов');
-    renderWords(data.word_frequency);
-    $('chart-title').textContent='Сообщения в чате · последние дни';
-    renderChart(data.history,'daily');
-    $('salary-rate-note') && ($('salary-rate-note').textContent='20 долей за подходящее сообщение; 100 долей = 1 '+o.coin_name+'. Выплата идёт из казны бота.');
-  }
-  document.querySelectorAll('[data-chart]').forEach(b=>b.addEventListener('click',()=>{
-    document.querySelectorAll('[data-chart]').forEach(x=>x.classList.toggle('active',x===b));
-    load();
+
+  document.querySelectorAll('[data-metric]').forEach(b => b.addEventListener('click', () => {
+    state.metric = b.dataset.metric; state.animate = true;
+    setPressed('[data-metric]', 'metric', state.metric);
+    renderDays(); state.animate = false;
   }));
-  document.querySelectorAll('[data-rank]').forEach(b=>b.addEventListener('click',()=>{
-    document.querySelectorAll('[data-rank]').forEach(x=>x.classList.toggle('active',x===b));
-    const mode=b.dataset.rank;
-    $('rank-title').textContent=mode==='day'?'Рейтинг «Топ день»':'Рейтинг «Топ все»';
-    fetch('/api/dashboard',{headers:{Authorization:'tma '+initData}}).then(r=>r.json()).then(d=>makeRank($('rank-list'),mode==='day'?d.rank_day:d.rank_all));
+  document.querySelectorAll('[data-range]').forEach(b => b.addEventListener('click', () => {
+    state.range = +b.dataset.range; state.animate = true;
+    setPressed('[data-range]', 'range', state.range);
+    renderDays(); state.animate = false;
   }));
-  $('cmd-words-all').addEventListener('click',()=>load());
-  document.querySelectorAll('.nav-tab').forEach(tab=>tab.addEventListener('click',()=>{
-    document.querySelectorAll('.nav-tab').forEach(t=>t.classList.toggle('active',t===tab));
-    const view=tab.dataset.view;
-    document.querySelectorAll('[data-section]').forEach(sec=>{
-      sec.classList.toggle('hidden',view!=='all'&&sec.dataset.section!==view&&sec.dataset.section!=='kpi');
-    });
+  document.querySelectorAll('[data-rank]').forEach(b => b.addEventListener('click', () => {
+    state.rank = b.dataset.rank;
+    setPressed('[data-rank]', 'rank', state.rank);
+    if (state.data) renderRatings();
   }));
+
+  function setView(view) {
+    state.view = view;
+    document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', String(t.dataset.view === view)));
+    document.querySelectorAll('[data-panel]').forEach(p => { p.hidden = p.dataset.panel !== view; });
+    if (view === 'overview' && state.data) { state.animate = true; renderCharts(); state.animate = false; }
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => setView(t.dataset.view)));
+
+  $('refresh').addEventListener('click', load);
+  $('notice-retry').addEventListener('click', load);
+
+  let resizeTimer = 0;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => { if (state.data && state.view === 'overview') renderCharts(); }, 120);
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && Date.now() - (state.lastOk || 0) > 30000) load();
+  });
+  setInterval(() => { if (document.visibilityState === 'visible') load(); }, 60000);
+
   load();
-  setInterval(load,60000);
 })();
 </script>
 </body>
