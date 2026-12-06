@@ -51,6 +51,7 @@ import abrakadabra
 import my_article
 import crypto
 import giveaway
+import stata
 
 
 logging.basicConfig(
@@ -527,6 +528,7 @@ async def _post_webhook_startup_job(
 async def post_init(app: Application) -> None:
     # Критичные таблицы готовим до обработки первых обновлений.
     await db.init_db()
+    await stata.init_db()
     await giveaway.init_db()
     await moderai.init_db()
     await accounts.init_db()
@@ -561,6 +563,14 @@ async def post_init(app: Application) -> None:
             top.flush_job,
             interval=top.FLUSH_INTERVAL_SEC,
             first=top.FLUSH_INTERVAL_SEC,
+        )
+
+        # Снимок количества участников Telegram: обновляется каждые 6 часов.
+        app.job_queue.run_repeating(
+            stata.snapshot_members_job,
+            interval=6 * 60 * 60,
+            first=45,
+            name="link_stats_member_snapshot",
         )
 
         app.job_queue.run_repeating(
@@ -627,6 +637,9 @@ def build_app() -> Application:
     )
 
     app.add_error_handler(_error_handler)
+
+    # Статистика Tambov LINK: команда админа + сбор сообщений и событий участников.
+    stata.register(app, CHAT_ID, ADMIN_ID)
 
     # AI-модерация: текст проверяется только на токсичность.
     # Фото, видео, анимации и стикеры отдельно проверяются на NSFW/NSFL.
