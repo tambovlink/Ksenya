@@ -772,7 +772,12 @@
     $('user-chip-name').textContent=u.name+' · '+(u.rank?'#'+u.rank:'без места');
     $('kpi-rank').textContent=u.rank?'#'+u.rank:'—';
     $('kpi-total').textContent=number(o.messages_total);
-    $('kpi-today').textContent=number(o.messages_today);\n    $('today-sub').textContent=number(o.active_today)+' активных · '+number(o.joins_today)+' вступили / '+number(o.leaves_today)+' вышли';\n    $('members-count').textContent=o.members===null?'нет снимка':number(o.members);\n    $('active-count').textContent=number(o.active_today);
+    $('kpi-today').textContent = number(o.messages_today);
+    $('today-sub').textContent = number(o.active_today) + ' активных · ' +
+      number(o.joins_today) + ' вступили / ' + number(o.leaves_today) + ' вышли';
+    $('members-count').textContent =
+      o.members === null ? 'нет снимка' : number(o.members);
+    $('active-count').textContent = number(o.active_today);
     $('kpi-salary').textContent=number(u.salary_today)+' '+o.coin_name;
     $('salary-today').textContent='+'+number(u.salary_today)+' '+o.coin_name;
     $('words-total').textContent=number(o.words_total);
