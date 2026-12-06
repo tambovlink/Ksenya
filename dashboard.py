@@ -17,9 +17,12 @@ from telegram.ext import CommandHandler, ContextTypes
 import db
 import top
 import accounts
+import premium
+import sss
 
 logger = logging.getLogger(__name__)
 CHAT_ID = int(os.getenv("CHAT_ID", "0") or 0)
+ADMIN_ID = int(os.getenv("ADMIN_ID", "0") or 0)
 DASHBOARD_URL = (os.getenv("DASHBOARD_URL") or os.getenv("WEBHOOK_URL") or "").rstrip("/")
 MSK = timezone(timedelta(hours=3))
 HISTORY_DAYS = 14
@@ -90,6 +93,144 @@ async def api_data(request: web.Request) -> web.Response:
     except Exception:
         logger.exception("Dashboard data collection failed")
         return web.json_response({"error": "Не удалось получить данные. Попробуй позже."}, status=500)
+
+
+async def _safe(coro, default):
+    """Один сломанный блок профиля не должен ронять всю панель."""
+    try:
+        return await coro
+    except Exception:
+        logger.warning("Dashboard profile block failed", exc_info=True)
+        return default
+
+
+async def _collect_profile(uid: int, chat_id: int, user: dict) -> dict:
+    """Всё, что бот знает об участнике: должность, награды, брак, аура, репутация и т.д."""
+    role = await _safe(db.get_role(uid), None)
+    sss_member = bool(user.get("sss_member")) or sss.is_sss_member(uid)
+    prem = await _safe(premium.get(uid), None)
+
+    # Должность — та же логика, что в /профиль в боте.
+    if uid == ADMIN_ID:
+        position, tier = "Создатель", "creator"
+    elif role == "commissar":
+        position, tier = "Комиссар", "commissar"
+    elif role == "sheriff":
+        position, tier = "Шериф", "sheriff"
+    elif sss_member:
+        position, tier = "Участник ССС", "sss"
+    else:
+        position, tier = "Участник", "member"
+
+    badges = []
+    if sss_member and tier in ("commissar", "sheriff"):
+        badges.append({"icon": "🛡️", "label": "Служба ССС", "kind": "sss"})
+    if prem:
+        pro = prem.get("plan") == "pro"
+        badges.append({
+            "icon": "💎" if pro else "🤑",
+            "label": "Premium Pro" if pro else "Premium Base",
+            "kind": "pro" if pro else "base",
+            "until": prem.get("expires_at"),
+        })
+
+    cosm = await _safe(db.cosmetics_get(uid), None) or {}
+    login = await _safe(accounts.get_login_for_owner(uid), None)
+    registered = await _safe(accounts.get_registration_date(uid), None)
+
+    reputation = await _safe(db.reputation_get(uid), {"plus": 0, "minus": 0, "score": 5.5, "total": 0})
+
+    aura_row = await _safe(db.aura_get(chat_id, uid), None) or {}
+    aura_value = int(aura_row.get("value") or 0)
+    aura_pos = await _safe(db.aura_rank(chat_id, uid), None) if aura_value > 0 else None
+    aura = {
+        "value": aura_value,
+        "rank": int(aura_pos[1]) if aura_pos else None,
+        "total": int(aura_pos[2]) if aura_pos else None,
+    }
+
+    # Награды: название, звёзды, кто выдал, когда.
+    items = await _safe(db.list_awards(chat_id, uid), [])
+    issuer_names = await _safe(
+        db.get_user_display_names([int(a["issued_by"]) for a in items if a.get("issued_by")]), {}
+    )
+    awards_list = [
+        {
+            "title": str(a.get("title") or "Без названия"),
+            "stars": max(0, min(int(a.get("stars") or 0), 10)),
+            "issued_by": issuer_names.get(int(a.get("issued_by") or 0)),
+            "date": str(a.get("created_at") or ""),
+        }
+        for a in items
+    ]
+    awards = {
+        "count": len(awards_list),
+        "stars": sum(a["stars"] for a in awards_list),
+        "best": max((a["stars"] for a in awards_list), default=0),
+        "items": awards_list,
+    }
+
+    # Личное: брак / разводы.
+    marriage = None
+    divorces = 0
+    m = await _safe(db.find_active_marriage(chat_id, uid), None)
+    if m:
+        partner_id = m["user1_id"] if m["user2_id"] == uid else m["user2_id"]
+        pnames = await _safe(db.get_user_display_names([int(partner_id)]), {})
+        marriage = {
+            "partner": pnames.get(int(partner_id), "Пользователь"),
+            "since": str(m.get("married_at") or m.get("created_at") or ""),
+            "forced": bool(m.get("forced")),
+            "xp": int(await _safe(db.marriage_get_xp(chat_id, uid), 0) or 0),
+        }
+    else:
+        divorces = int(await _safe(db.count_divorces(chat_id, uid), 0) or 0)
+
+    warn_active = int(await _safe(db.count_active_warnings(chat_id, uid), 0) or 0)
+    warn_total = int(await _safe(db.count_warnings_total(chat_id, uid), 0) or 0)
+    compl_by = int(await _safe(db.count_complaints_by(chat_id, uid), 0) or 0)
+    compl_against = int(await _safe(db.count_complaints_against(chat_id, uid), 0) or 0)
+
+    wins = int(user.get("tictactoe_wins") or 0)
+    losses = int(user.get("tictactoe_losses") or 0)
+    draws = int(user.get("tictactoe_draws") or 0)
+
+    return {
+        "position": position,
+        "tier": tier,
+        "badges": badges,
+        "custom_title": cosm.get("title"),
+        "custom_badge": cosm.get("badge"),
+        "login": login,
+        "registered": registered,
+        "reputation": {
+            "score": float(reputation.get("score", 5.5)),
+            "plus": int(reputation.get("plus", 0)),
+            "minus": int(reputation.get("minus", 0)),
+            "total": int(reputation.get("total", 0)),
+        },
+        "aura": aura,
+        "awards": awards,
+        "marriage": marriage,
+        "divorces": divorces,
+        "games": {"wins": wins, "losses": losses, "draws": draws},
+        "service": {
+            "mutes_issued": int(user.get("mutes_issued") or 0),
+            "reports_made": int(user.get("reports_made") or 0),
+            "courts_held": int(user.get("courts_held") or 0),
+            "warn_active": warn_active,
+            "warn_total": warn_total,
+            "complaints_by": compl_by,
+            "complaints_against": compl_against,
+        },
+        "finance": {
+            "credit": int(user.get("credit") or 0),
+            "savings": int(user.get("savings_balance") or 0),
+            "ai_tokens": int(user.get("ai_tokens") or 0),
+            "coins_created": int(user.get("coins_created") or 0),
+        },
+        "premium": {"plan": prem.get("plan"), "until": prem.get("expires_at")} if prem else None,
+    }
 
 
 async def _collect(tg_user: dict) -> web.Response:
@@ -193,6 +334,8 @@ async def _collect(tg_user: dict) -> web.Response:
     buffer_messages = sum(v for (c, _u, _d), v in top._PENDING.items() if int(c) == chat_id)
     buffer_salary = sum(v for (c, _u, _d), v in top._PENDING_SALARY.items() if int(c) == chat_id)
 
+    profile = await _collect_profile(uid, chat_id, user)
+
     def ranked(items: list, name_map: dict) -> list:
         return [
             {"name": name_map.get(int(r[0]), "Участник"), "count": int(r[1]), "me": int(r[0]) == uid}
@@ -225,6 +368,7 @@ async def _collect(tg_user: dict) -> web.Response:
                 "flush_seconds": top.FLUSH_INTERVAL_SEC,
                 "coin_name": os.getenv("BOT_COIN_NAME", "монет"),
             },
+            "profile": profile,
             "history": history,
             "hours": hours,
             "rank_all": ranked(top_all, names),
