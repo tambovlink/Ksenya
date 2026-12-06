@@ -37,7 +37,7 @@ def _valid_init_data(init_data: str) -> dict | None:
         if not received_hash:
             return None
         check_string = "\n".join(f"{k}={v}" for k, v in sorted(pairs.items()))
-        secret = hmac.new(os.environ["BOT_TOKEN"].encode(), b"WebAppData", hashlib.sha256).digest()
+        secret = hmac.new(b"WebAppData", os.environ["BOT_TOKEN"].encode(), hashlib.sha256).digest()
         calculated = hmac.new(secret, check_string.encode(), hashlib.sha256).hexdigest()
         if not hmac.compare_digest(calculated, received_hash):
             return None
@@ -83,6 +83,14 @@ async def api_data(request: web.Request) -> web.Response:
     if not tg_user:
         return web.json_response({"error": "Telegram authorization expired. Reopen dashboard from bot."},
                                 status=401)
+    try:
+        return await _collect(tg_user)
+    except Exception:
+        logger.exception("Dashboard data collection failed")
+        return web.json_response({"error": "Не удалось получить данные. Попробуй позже."}, status=500)
+
+
+async def _collect(tg_user: dict) -> web.Response:
     telegram_uid = int(tg_user["id"])
     # В группах бот учитывает сообщения/кошелёк по владельцу связанного аккаунта.
     identity = await accounts.get_identity(telegram_uid)
