@@ -10,6 +10,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qsl
 
+import aiohttp
 from aiohttp import web
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from telegram.ext import CommandHandler, ContextTypes
@@ -30,6 +31,69 @@ HISTORY_DAYS = 14
 
 def _today_utc() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+
+async def _names(user_ids: list) -> dict[int, str]:
+    """Ники участников: имя в Telegram, а если его нет — @username."""
+    ids = list(dict.fromkeys(int(u) for u in user_ids if int(u) > 0))
+    result: dict[int, str] = {}
+    for start in range(0, len(ids), 400):
+        batch = ids[start:start + 400]
+        placeholders = ",".join("?" for _ in batch)
+        rs = await db._exec(
+            f"SELECT user_id, username, first_name FROM users WHERE user_id IN ({placeholders})", batch)
+        if getattr(rs, "error", False):
+            continue
+        for uid, username, first_name in rs.rows:
+            first_name = (first_name or "").strip()
+            username = (username or "").strip().lstrip("@")
+            result[int(uid)] = first_name or (f"@{username}" if username else "Пользователь")
+    return result
+
+
+# ── Аватарки ───────────────────────────────────────────────────────────────
+# Telegram ID наружу не отдаём: в ответе только непрозрачный токен, а картинку
+# сервер сам забирает у Telegram и кэширует.
+_AV_TOKENS: dict[str, int] = {}
+_AV_CACHE: dict[int, tuple[float, bytes | None]] = {}
+AV_TTL = 6 * 3600
+AV_MISS_TTL = 30 * 60
+
+
+def _av_token(uid: int) -> str | None:
+    bot_token = os.getenv("BOT_TOKEN")
+    if not bot_token:
+        return None
+    tok = hmac.new(bot_token.encode(), f"avatar:{int(uid)}".encode(), hashlib.sha256).hexdigest()[:20]
+    if len(_AV_TOKENS) > 5000:
+        _AV_TOKENS.clear()
+    _AV_TOKENS[tok] = int(uid)
+    return tok
+
+
+async def _fetch_avatar(uid: int) -> bytes | None:
+    bot_token = os.getenv("BOT_TOKEN")
+    if not bot_token:
+        return None
+    base = f"https://api.telegram.org/bot{bot_token}"
+    try:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as http:
+            async with http.get(f"{base}/getUserProfilePhotos", params={"user_id": uid, "limit": 1}) as r:
+                photos = ((await r.json()).get("result") or {}).get("photos") or []
+            if not photos:
+                return None
+            sizes = photos[0]
+            pick = next((x for x in sizes if x.get("width", 0) >= 160), sizes[-1])
+            async with http.get(f"{base}/getFile", params={"file_id": pick["file_id"]}) as r:
+                path = ((await r.json()).get("result") or {}).get("file_path")
+            if not path:
+                return None
+            async with http.get(f"https://api.telegram.org/file/bot{bot_token}/{path}") as r:
+                data = await r.read()
+            return data if 0 < len(data) <= 1_000_000 else None
+    except Exception:
+        logger.warning("Avatar fetch failed for user", exc_info=False)
+        return None
 
 
 def _valid_init_data(init_data: str) -> dict | None:
@@ -124,11 +188,11 @@ async def _collect_profile(uid: int, chat_id: int, user: dict) -> dict:
 
     badges = []
     if sss_member and tier in ("commissar", "sheriff"):
-        badges.append({"icon": "🛡️", "label": "Служба ССС", "kind": "sss"})
+        badges.append({"icon": "shield", "label": "Служба ССС", "kind": "sss"})
     if prem:
         pro = prem.get("plan") == "pro"
         badges.append({
-            "icon": "💎" if pro else "🤑",
+            "icon": "diamond" if pro else "coin",
             "label": "Premium Pro" if pro else "Premium Base",
             "kind": "pro" if pro else "base",
             "until": prem.get("expires_at"),
@@ -152,7 +216,7 @@ async def _collect_profile(uid: int, chat_id: int, user: dict) -> dict:
     # Награды: название, звёзды, кто выдал, когда.
     items = await _safe(db.list_awards(chat_id, uid), [])
     issuer_names = await _safe(
-        db.get_user_display_names([int(a["issued_by"]) for a in items if a.get("issued_by")]), {}
+        _names([int(a["issued_by"]) for a in items if a.get("issued_by")]), {}
     )
     awards_list = [
         {
@@ -176,7 +240,7 @@ async def _collect_profile(uid: int, chat_id: int, user: dict) -> dict:
     m = await _safe(db.find_active_marriage(chat_id, uid), None)
     if m:
         partner_id = m["user1_id"] if m["user2_id"] == uid else m["user2_id"]
-        pnames = await _safe(db.get_user_display_names([int(partner_id)]), {})
+        pnames = await _safe(_names([int(partner_id)]), {})
         marriage = {
             "partner": pnames.get(int(partner_id), "Пользователь"),
             "since": str(m.get("married_at") or m.get("created_at") or ""),
@@ -309,9 +373,9 @@ async def _collect(tg_user: dict) -> web.Response:
     top_all = await db.top_messages(chat_id, 10)
     top_day = await db.top_messages_day(chat_id, day, 10)
     all_ids = [int(x[0]) for x in top_all + top_day]
-    names = await db.get_user_display_names(all_ids)
-    personal_name = (await db.get_user_display_names([uid])).get(uid) or (
-        tg_user.get("username") and "@" + tg_user["username"] or tg_user.get("first_name", "Участник")
+    names = await _names(all_ids)
+    personal_name = (await _names([uid])).get(uid) or (
+        tg_user.get("first_name") or (tg_user.get("username") and "@" + tg_user["username"]) or "Участник"
     )
 
     words_user = await rows(
@@ -328,7 +392,7 @@ async def _collect(tg_user: dict) -> web.Response:
            ORDER BY total_words DESC LIMIT 10""",
         [chat_id],
     )
-    word_names = await db.get_user_display_names([int(r[0]) for r in words_top])
+    word_names = await _names([int(r[0]) for r in words_top])
 
     # Реальный буфер top.py (то, что ещё не записано в базу).
     buffer_messages = sum(v for (c, _u, _d), v in top._PENDING.items() if int(c) == chat_id)
@@ -338,7 +402,8 @@ async def _collect(tg_user: dict) -> web.Response:
 
     def ranked(items: list, name_map: dict) -> list:
         return [
-            {"name": name_map.get(int(r[0]), "Участник"), "count": int(r[1]), "me": int(r[0]) == uid}
+            {"name": name_map.get(int(r[0]), "Участник"), "count": int(r[1]), "me": int(r[0]) == uid,
+             "av": _av_token(int(r[0]))}
             for r in items
         ]
 
@@ -347,6 +412,7 @@ async def _collect(tg_user: dict) -> web.Response:
             "user": {
                 "id": uid,
                 "name": personal_name,
+                "av": _av_token(uid),
                 "rank": int(rank[1]) if rank else None,
                 "messages": int(rank[0]) if rank else 0,
                 "words": int(words_user[0][0]) if words_user else 0,
@@ -382,6 +448,27 @@ async def _collect(tg_user: dict) -> web.Response:
     )
 
 
+async def api_avatar(request: web.Request) -> web.Response:
+    auth = request.headers.get("Authorization", "")
+    if not _valid_init_data(auth[4:] if auth.startswith("tma ") else ""):
+        return web.Response(status=401)
+    uid = _AV_TOKENS.get(request.match_info.get("token", ""))
+    if not uid:
+        return web.Response(status=404)
+    now = time.time()
+    hit = _AV_CACHE.get(uid)
+    if hit and hit[0] > now:
+        data = hit[1]
+    else:
+        data = await _fetch_avatar(uid)
+        if len(_AV_CACHE) > 2000:
+            _AV_CACHE.clear()
+        _AV_CACHE[uid] = (now + (AV_TTL if data else AV_MISS_TTL), data)
+    if not data:
+        return web.Response(status=404)
+    return web.Response(body=data, content_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
+
+
 def register(app) -> None:
     # Выше private_update_router (group=-2), иначе он перехватит личную команду.
     app.add_handler(CommandHandler("dashboard", dashboard_command), group=-3)
@@ -393,3 +480,4 @@ def setup_routes(web_app: web.Application, html_path: str) -> None:
     web_app.router.add_get("/", index)
     web_app.router.add_get("/dashboard", index)
     web_app.router.add_get("/api/dashboard", api_data)
+    web_app.router.add_get("/api/avatar/{token}", api_avatar)
