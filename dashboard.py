@@ -1,0 +1,187 @@
+"""Веб-панель Tambov LINK: Telegram WebApp auth + read-only статистика."""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import logging
+import os
+import time
+from datetime import datetime, timedelta, timezone
+from urllib.parse import parse_qsl
+
+from aiohttp import web
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
+from telegram.ext import CommandHandler, ContextTypes
+
+import db
+import top
+import accounts
+
+logger = logging.getLogger(__name__)
+CHAT_ID = int(os.getenv("CHAT_ID", "0") or 0)
+DASHBOARD_URL = (os.getenv("DASHBOARD_URL") or os.getenv("WEBHOOK_URL") or "").rstrip("/")
+MSK = timezone(timedelta(hours=3))
+
+
+def _today_utc() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+
+def _valid_init_data(init_data: str) -> dict | None:
+    if not init_data or not os.getenv("BOT_TOKEN"):
+        return None
+    try:
+        pairs = dict(parse_qsl(init_data, keep_blank_values=True))
+        received_hash = pairs.pop("hash", "")
+        if not received_hash:
+            return None
+        check_string = "\n".join(f"{k}={v}" for k, v in sorted(pairs.items()))
+        secret = hmac.new(os.environ["BOT_TOKEN"].encode(), b"WebAppData", hashlib.sha256).digest()
+        calculated = hmac.new(secret, check_string.encode(), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(calculated, received_hash):
+            return None
+        auth_date = int(pairs.get("auth_date", "0"))
+        if auth_date <= 0 or time.time() - auth_date > 86400 or auth_date > time.time() + 60:
+            return None
+        user = json.loads(pairs.get("user", "{}"))
+        if not isinstance(user, dict) or not int(user.get("id", 0)):
+            return None
+        return user
+    except (ValueError, TypeError, json.JSONDecodeError):
+        return None
+
+
+async def dashboard_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    message = update.effective_message
+    if not message:
+        return
+    if not DASHBOARD_URL.startswith("https://"):
+        await message.reply_text("Веб-панель пока не настроена: добавь DASHBOARD_URL или WEBHOOK_URL в Render.")
+        return
+    chat = update.effective_chat
+    if chat and chat.type != "private":
+        await message.reply_text("Для безопасного входа открой личный чат с ботом и отправь /dashboard.")
+        return
+    keyboard = InlineKeyboardMarkup([[
+        InlineKeyboardButton("📊 Открыть Tambov LINK", web_app=WebAppInfo(url=DASHBOARD_URL))
+    ]])
+    await message.reply_text(
+        "Личная аналитика Tambov LINK. Открой панель кнопкой ниже — вход подтвердится через Telegram.",
+        reply_markup=keyboard,
+    )
+
+
+async def index(request: web.Request) -> web.Response:
+    return web.FileResponse(request.app["dashboard_html"])
+
+
+async def api_data(request: web.Request) -> web.Response:
+    auth = request.headers.get("Authorization", "")
+    init_data = auth[4:] if auth.startswith("tma ") else ""
+    tg_user = _valid_init_data(init_data)
+    if not tg_user:
+        return web.json_response({"error": "Telegram authorization expired. Reopen dashboard from bot."},
+                                status=401)
+    telegram_uid = int(tg_user["id"])
+    # В группах бот учитывает сообщения/кошелёк по владельцу связанного аккаунта.
+    identity = await accounts.get_identity(telegram_uid)
+    uid = int(identity.owner_id) if identity else telegram_uid
+    chat_id = CHAT_ID
+    if not chat_id:
+        return web.json_response({"error": "CHAT_ID is not configured"}, status=503)
+
+    day = top._today()
+    since = (datetime.now(timezone.utc).date() - timedelta(days=8)).isoformat()
+
+    async def rows(sql: str, params: list) -> list:
+        result = await db._exec(sql, params)
+        if getattr(result, "error", False):
+            raise RuntimeError("Database query failed")
+        return list(result.rows or [])
+
+    # Existing bot counters (top.py): persistent totals and daily activity.
+    total_rows = await rows("SELECT COALESCE(SUM(count),0) FROM messages WHERE chat_id=?", [chat_id])
+    today_rows = await rows("SELECT COALESCE(SUM(count),0),COUNT(DISTINCT user_id) FROM messages_day WHERE chat_id=? AND day=?",
+                            [chat_id, day])
+    history = await rows("""SELECT day,COALESCE(SUM(count),0),COUNT(DISTINCT user_id)
+                            FROM messages_day WHERE chat_id=? AND day>=?
+                            GROUP BY day ORDER BY day""", [chat_id, since])
+    member_rows = await rows("""SELECT member_count FROM link_stats_members
+                                WHERE chat_id=? ORDER BY ts DESC LIMIT 1""", [chat_id])
+    events = await rows("""SELECT action,COUNT(*) FROM link_stats_member_events
+                            WHERE chat_id=? AND day=? GROUP BY action""", [chat_id, day])
+    event_map = {str(r[0]): int(r[1]) for r in events}
+
+    user = await db.get_user(uid) or {}
+    rank = await db.user_rank(chat_id, uid)
+    daily_salary = int(await db.get_salary_today(uid, day) or 0)
+    salary_fraction = int(await db.get_salary_frac(uid, day) or 0)
+
+    top_all = await db.top_messages(chat_id, 10)
+    top_day = await db.top_messages_day(chat_id, day, 10)
+    all_ids = [int(x[0]) for x in top_all + top_day]
+    names = await db.get_user_display_names(all_ids)
+    personal_name = (await db.get_user_display_names([uid])).get(uid) or (
+        tg_user.get("username") and "@" + tg_user["username"] or tg_user.get("first_name", "Участник")
+    )
+
+    words_user = await rows("SELECT COALESCE(total_words,0) FROM word_totals WHERE chat_id=? AND user_id=?",
+                             [chat_id, uid])
+    words_total = await rows("SELECT COALESCE(SUM(total_words),0) FROM word_totals WHERE chat_id=?", [chat_id])
+    frequent = await rows("""SELECT word,SUM(count) amount FROM word_frequencies
+                             WHERE chat_id=? GROUP BY word ORDER BY amount DESC LIMIT 12""", [chat_id])
+    words_top = await rows("""SELECT user_id,total_words FROM word_totals WHERE chat_id=?
+                              ORDER BY total_words DESC LIMIT 10""", [chat_id])
+    word_ids = [int(r[0]) for r in words_top]
+    word_names = await db.get_user_display_names(word_ids)
+
+    # Real in-memory top.py flush buffer (no fake countdown).
+    buffer_messages = sum(v for (c, _u, _d), v in top._PENDING.items() if int(c) == chat_id)
+    buffer_salary = sum(v for (c, _u, _d), v in top._PENDING_SALARY.items() if int(c) == chat_id)
+
+    return web.json_response({
+        "user": {
+            "id": uid,
+            "name": personal_name,
+            "rank": int(rank[1]) if rank else None,
+            "messages": int(rank[0]) if rank else 0,
+            "words": int(words_user[0][0]) if words_user else 0,
+            "balance": int(user.get("balance") or 0),
+            "salary_today": daily_salary,
+            "salary_fraction": salary_fraction,
+        },
+        "overview": {
+            "messages_total": int(total_rows[0][0] or 0),
+            "messages_today": int(today_rows[0][0] or 0),
+            "active_today": int(today_rows[0][1] or 0),
+            "members": int(member_rows[0][0]) if member_rows else None,
+            "joins_today": event_map.get("join", 0),
+            "leaves_today": event_map.get("leave", 0),
+            "words_total": int(words_total[0][0] or 0),
+            "buffer_messages": buffer_messages,
+            "buffer_salary_fraction": buffer_salary,
+            "buffer_limit": top.FLUSH_MAX_KEYS,
+            "flush_seconds": top.FLUSH_INTERVAL_SEC,
+            "coin_name": os.getenv("BOT_COIN_NAME", "монет"),
+        },
+        "history": [{"day": str(r[0]), "messages": int(r[1] or 0), "active": int(r[2] or 0)} for r in history],
+        "rank_all": [{"name": names.get(int(r[0]), "Участник"), "count": int(r[1])} for r in top_all],
+        "rank_day": [{"name": names.get(int(r[0]), "Участник"), "count": int(r[1])} for r in top_day],
+        "word_frequency": [{"word": str(r[0]), "count": int(r[1])} for r in frequent],
+        "word_rank": [{"name": word_names.get(int(r[0]), "Участник"), "count": int(r[1])} for r in words_top],
+        "updated_at": datetime.now(MSK).strftime("%H:%M:%S МСК"),
+    })
+
+
+def register(app) -> None:
+    # Выше private_update_router (group=-2), иначе он перехватит личную команду.
+    app.add_handler(CommandHandler("dashboard", dashboard_command), group=-3)
+    app.add_handler(CommandHandler("panel", dashboard_command), group=-3)
+
+
+def setup_routes(web_app: web.Application, html_path: str) -> None:
+    web_app["dashboard_html"] = html_path
+    web_app.router.add_get("/", index)
+    web_app.router.add_get("/dashboard", index)
+    web_app.router.add_get("/api/dashboard", api_data)
