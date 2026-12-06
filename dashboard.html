@@ -230,7 +230,8 @@
   .prem .t { font-size: 17px; font-weight: 600; }
   .prem .s { font-size: 13px; color: var(--ink2); margin-top: 4px; }
 
-  .tabbar { max-width: 340px; }
+  .tabbar { max-width: 420px; }
+  a.tab { text-decoration: none; color: var(--ink2); }
   .ic { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
   .ic svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .ic.fill svg { fill: currentColor; stroke: none; }
@@ -390,6 +391,7 @@
   <button class="tab" role="tab" data-view="overview" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-8M12 20V5M19 20v-5"/></svg>Обзор</button>
   <button class="tab" role="tab" data-view="ratings" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M4.5 20v-7h4.5v7M9 20V6h6v14M15 20v-10h4.5v10"/></svg>Рейтинги</button>
   <button class="tab" role="tab" data-view="profile" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c.6-3.8 3.7-6 7.5-6s6.9 2.2 7.5 6"/></svg>Профиль</button>
+  <a class="tab" id="tab-music" href="https://Tambovlink.github.io/christmas/" target="_blank" rel="noopener noreferrer" aria-label="Музыка"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>Музыка</a>
 </nav>
 
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -966,12 +968,16 @@
 
   function setView(view) {
     state.view = view;
-    document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', String(t.dataset.view === view)));
+    document.querySelectorAll('.tab[data-view]').forEach(t => t.setAttribute('aria-selected', String(t.dataset.view === view)));
     document.querySelectorAll('[data-panel]').forEach(p => { p.hidden = p.dataset.panel !== view; });
     if (view === 'overview' && state.data) { state.animate = true; renderCharts(); state.animate = false; }
     window.scrollTo(0, 0);
   }
-  document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => setView(t.dataset.view)));
+  document.querySelectorAll('.tab[data-view]').forEach(t => t.addEventListener('click', () => setView(t.dataset.view)));
+  // «Музыка»: внутри Telegram открываем ссылку через его API, иначе обычным переходом.
+  $('tab-music').addEventListener('click', e => {
+    if (tg && tg.openLink) { e.preventDefault(); tg.openLink($('tab-music').href); }
+  });
 
   $('me').addEventListener('click', () => setView('profile'));
   $('refresh').addEventListener('click', load);
