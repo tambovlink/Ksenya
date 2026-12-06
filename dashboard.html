@@ -3,29 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="dark">
 <title>Tambov LINK — статистика чата</title>
 <style>
   :root {
-    color-scheme: light;
-    --bg: #F2F2F7; --card: #FFFFFF; --ink: #000000; --ink2: #8A8A8E;
-    --sep: rgba(60,60,67,.16); --fill: rgba(118,118,128,.12); --thumb: #FFFFFF;
-    --track: rgba(118,118,128,.16); --glass: rgba(249,249,249,.82);
-    --pop: 0 6px 24px rgba(0,0,0,.16);
-    --accent: var(--tg-theme-button-color, #3390EC);
+    color-scheme: dark;
+    --bg: #000; --card: #161618; --ink: #fff; --ink2: #8e8e93;
+    --sep: rgba(255,255,255,.09); --fill: rgba(255,255,255,.09); --thumb: #fff;
+    --track: rgba(255,255,255,.1); --glass: rgba(28,28,30,.72);
+    --pop: 0 8px 30px rgba(0,0,0,.7); --accent: #fff;
     --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", Roboto, "Segoe UI", "Helvetica Neue", sans-serif;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      color-scheme: dark; --bg: #000; --card: #1C1C1E; --ink: #fff; --ink2: #98989F;
-      --sep: rgba(84,84,88,.6); --fill: rgba(118,118,128,.24); --thumb: #636366;
-      --track: rgba(118,118,128,.28); --glass: rgba(29,29,30,.82); --pop: 0 6px 24px rgba(0,0,0,.6);
-    }
-  }
-  :root[data-theme="dark"] {
-    color-scheme: dark; --bg: #000; --card: #1C1C1E; --ink: #fff; --ink2: #98989F;
-    --sep: rgba(84,84,88,.6); --fill: rgba(118,118,128,.24); --thumb: #636366;
-    --track: rgba(118,118,128,.28); --glass: rgba(29,29,30,.82); --pop: 0 6px 24px rgba(0,0,0,.6);
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -147,19 +134,56 @@
   .tab[aria-selected="true"] svg { stroke-width: 2.2; }
 
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+  /* ── Белая тема, шапка, плавающая панель ── */
+  body { padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px)); }
+  .topbar { display: block; padding: calc(env(safe-area-inset-top, 0px) + 12px) 16px 14px; }
+  .brandcard { position: relative; overflow: hidden; border-radius: 28px; padding: 50px 20px 20px; background: radial-gradient(90% 130% at 0% 0%, rgba(255,255,255,.15), transparent 55%), linear-gradient(180deg, #1d1d20, #111113); border: 1px solid rgba(255,255,255,.1); display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+  .garland { position: absolute; left: 0; top: 0; width: 100%; height: 40px; }
+  .garland path { fill: none; stroke: rgba(255,255,255,.5); stroke-width: 1.2; }
+  .garland circle { fill: #fff; filter: drop-shadow(0 0 5px rgba(255,255,255,.9)); animation: twinkle 2.6s ease-in-out infinite; }
+  .garland circle:nth-of-type(even) { animation-delay: 1.3s; }
+  @keyframes twinkle { 50% { opacity: .3; } }
+  .brandcard h1 { font-size: clamp(34px, 10vw, 46px); font-weight: 800; letter-spacing: -.04em; line-height: 1; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .b1 { background: linear-gradient(180deg, #fff, #a1a1a6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .b2 { background: #fff; color: #000; padding: 4px 12px 5px; border-radius: 14px; font-size: .78em; letter-spacing: -.02em; }
+  .brandcard p { margin-top: 8px; }
+  .me { background: rgba(255,255,255,.1); }
+  .card, .facts { border: 1px solid rgba(255,255,255,.07); }
+  .btn { color: #000; }
+  .btn.ghost { background: var(--fill); color: #fff; }
+  .you { color: #000; }
+  .seg { color: var(--ink2); }
+  .seg[aria-pressed="true"] { background: #fff; color: #000; box-shadow: none; }
+  .led .cell { fill-opacity: .3; }
+  .rank-row.mine { background: rgba(255,255,255,.07); }
+  .balance { background: radial-gradient(120% 90% at 0% 0%, rgba(255,255,255,.18), transparent 60%), linear-gradient(160deg, #2c2c2e, #161618); border-color: rgba(255,255,255,.14); }
+  .tabbar { left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); max-width: 420px; margin: 0 auto; padding: 6px; gap: 2px; border-radius: 30px; border: 1px solid rgba(255,255,255,.1); }
+  .tab { border-radius: 24px; padding: 7px 0 6px; }
+  .tab[aria-selected="true"] { background: rgba(255,255,255,.14); color: #fff; }
+  .av { overflow: hidden; }
+  .av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  #snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 15; }
 </style>
 </head>
 <body>
+<canvas id="snow" aria-hidden="true"></canvas>
 
 <header class="topbar">
-  <div>
-    <h1>Tambov LINK</h1>
-    <p>Статистика чата</p>
-  </div>
-  <div class="me" id="me">
-    <span class="av sm" id="me-av">·</span>
-    <span class="me-name" id="me-name">Загрузка…</span>
-    <span class="me-rank" id="me-rank"></span>
+  <div class="brandcard">
+    <svg class="garland" viewBox="0 0 640 40" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+      <path d="M0 4 Q40 34 80 4 Q120 34 160 4 Q200 34 240 4 Q280 34 320 4 Q360 34 400 4 Q440 34 480 4 Q520 34 560 4 Q600 34 640 4/>
+      <circle cx="40" cy="19" r="3.2"/><circle cx="120" cy="19" r="3.2"/><circle cx="200" cy="19" r="3.2"/><circle cx="280" cy="19" r="3.2"/><circle cx="360" cy="19" r="3.2"/><circle cx="440" cy="19" r="3.2"/><circle cx="520" cy="19" r="3.2"/><circle cx="600" cy="19" r="3.2"/>
+    </svg>
+    <div>
+      <h1><span class="b1">Tambov</span><span class="b2">LINK</span></h1>
+      <p>Статистика чата</p>
+    </div>
+    <div class="me" id="me">
+      <span class="av sm" id="me-av">·</span>
+      <span class="me-name" id="me-name">Загрузка…</span>
+      <span class="me-rank" id="me-rank"></span>
+    </div>
   </div>
 </header>
 
@@ -313,12 +337,18 @@
   }
 
   const AV = [['#FF885E','#FF516A'],['#FFCD6A','#FFA85C'],['#82B1FF','#665FFF'],['#A0DE7E','#54CB68'],['#53EDD6','#28C9B7'],['#72D5FD','#2A9EF1'],['#E0A2F3','#D669ED']];
-  function avatar(name, cls) {
+  function avatar(name, cls, url) {
     const s = String(name || '?').trim();
     let h = 0; for (const ch of s) h = (h * 31 + ch.codePointAt(0)) >>> 0;
     const c = AV[h % AV.length];
     const a = el('span', 'av' + (cls ? ' ' + cls : ''), (Array.from(s)[0] || '?').toUpperCase());
     a.style.background = 'linear-gradient(' + c[0] + ',' + c[1] + ')';
+    if (url) {
+      const img = new Image();
+      img.referrerPolicy = 'no-referrer';
+      img.onload = () => { a.textContent = ''; a.append(img); };
+      img.src = url;
+    }
     return a;
   }
 
@@ -329,12 +359,9 @@
     try {
       tg.ready(); tg.expand();
       const sync = () => {
-        const dark = tg.colorScheme === 'dark';
-        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-        const c = dark ? '#000000' : '#F2F2F7';
-        tg.setHeaderColor && tg.setHeaderColor(c);
-        tg.setBackgroundColor && tg.setBackgroundColor(c);
-        tg.setBottomBarColor && tg.setBottomBarColor(dark ? '#1c1c1e' : '#f9f9f9');
+        tg.setHeaderColor && tg.setHeaderColor('#000000');
+        tg.setBackgroundColor && tg.setBackgroundColor('#000000');
+        tg.setBottomBarColor && tg.setBottomBarColor('#000000');
       };
       sync();
       tg.onEvent && tg.onEvent('themeChanged', sync);
@@ -520,7 +547,7 @@
     const max = Math.max(1, ...items.map(x => x.count));
     items.forEach((it, i) => {
       const li = el('li', 'rank-row' + (i === 0 ? ' first' : '') + (it.me ? ' mine' : ''));
-      li.append(el('span', 'pos', String(i + 1)), avatar(it.name));
+      li.append(el('span', 'pos', String(i + 1)), avatar(it.name, '', it.photo_url || it.photo || it.avatar || it.avatar_url));
       const who = el('div', 'who');
       const name = el('div', 'name');
       name.append(el('span', '', it.name));
@@ -591,7 +618,9 @@
   function renderMe() {
     const u = state.data.user;
     $('me-name').textContent = u.name;
-    const av = avatar(u.name, 'sm'); $('me-av').style.background = av.style.background; $('me-av').textContent = av.textContent;
+    const tu = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+    const av = avatar(u.name, 'sm', u.photo_url || u.photo || u.avatar || (tu && tu.photo_url));
+    av.id = 'me-av'; $('me-av').replaceWith(av);
     $('me-rank').textContent = u.rank ? '#' + u.rank : '';
   }
 
@@ -687,6 +716,43 @@
   setInterval(() => { if (document.visibilityState === 'visible') load(); }, 60000);
 
   load();
+})();
+</script>
+<script>
+(() => {
+  const cv = document.getElementById('snow');
+  if (!cv || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const ctx = cv.getContext('2d');
+  let W = 0, H = 0, dpr = 1, flakes = [];
+  const make = init => ({
+    x: Math.random() * W, y: init ? Math.random() * H : -10,
+    r: 1 + Math.random() * 2.6, v: 18 + Math.random() * 34,
+    a: .25 + Math.random() * .6, ph: Math.random() * 6.28, sw: 10 + Math.random() * 22
+  });
+  function size() {
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    W = innerWidth; H = innerHeight;
+    cv.width = W * dpr; cv.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const n = Math.round(Math.min(90, Math.max(36, W / 9)));
+    flakes = Array.from({ length: n }, () => make(true));
+  }
+  let last = performance.now();
+  function tick(t) {
+    const dt = Math.min(.05, (t - last) / 1000); last = t;
+    ctx.clearRect(0, 0, W, H);
+    for (const f of flakes) {
+      f.y += f.v * dt; f.ph += dt * .8;
+      const x = f.x + Math.sin(f.ph) * f.sw;
+      if (f.y > H + 10) Object.assign(f, make(false));
+      ctx.globalAlpha = f.a;
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(x, f.y, f.r, 0, 6.2832); ctx.fill();
+    }
+    requestAnimationFrame(tick);
+  }
+  size(); addEventListener('resize', size);
+  requestAnimationFrame(tick);
 })();
 </script>
 </body>
