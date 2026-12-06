@@ -164,6 +164,84 @@
   .av { overflow: hidden; }
   .av img { width: 100%; height: 100%; object-fit: cover; display: block; }
   #snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 15; }
+
+  /* ── Профиль: должность, награды, личное ── */
+  .av.xl { width: 84px; height: 84px; font-size: 34px; }
+  .pf-hero { position: relative; overflow: hidden; padding: 22px 18px 20px; display: flex; gap: 16px; align-items: center; background: radial-gradient(110% 120% at 0% 0%, color-mix(in srgb, var(--tc, #8e8e93) 26%, transparent), transparent 62%), linear-gradient(170deg, #1e1e21, #121214); border-color: color-mix(in srgb, var(--tc, #8e8e93) 38%, transparent); }
+  .tier-creator { --tc: #FFD60A; --tc2: #FF9F0A; }
+  .tier-commissar { --tc: #5AC8FA; --tc2: #3390EC; }
+  .tier-sheriff { --tc: #FFB340; --tc2: #FF8A00; }
+  .tier-sss { --tc: #30D158; --tc2: #1FA84A; }
+  .tier-member { --tc: #98989f; --tc2: #6e6e75; }
+  .pf-ring { flex-shrink: 0; padding: 3px; border-radius: 50%; background: conic-gradient(from 210deg, var(--tc), var(--tc2), var(--tc)); box-shadow: 0 0 28px color-mix(in srgb, var(--tc) 35%, transparent); }
+  .pf-ring .av { border: 3px solid #141416; }
+  .pf-info { min-width: 0; display: grid; gap: 8px; }
+  .pf-name { font-size: 24px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pf-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pill { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; line-height: 1; padding: 5px 10px; border-radius: 999px; background: var(--fill); color: #fff; white-space: nowrap; }
+  .pill.pos { background: linear-gradient(135deg, var(--tc), var(--tc2)); color: #111; }
+  .pill.sss { background: rgba(48,209,88,.18); color: #5BE17F; }
+  .pill.pro { background: rgba(191,90,242,.2); color: #D7A0FF; }
+  .pill.base { background: rgba(255,214,10,.16); color: #FFE066; }
+  .pill.custom { background: rgba(255,255,255,.12); }
+  .pf-meta { font-size: 13px; color: var(--ink2); display: grid; gap: 2px; }
+  .pf-meta b { color: var(--ink); font-weight: 500; }
+
+  .pf-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .tile { background: var(--card); border: 1px solid rgba(255,255,255,.07); border-radius: 20px; padding: 14px 16px 15px; min-width: 0; }
+  .tile .k { font-size: 13px; color: var(--ink2); }
+  .tile .v { font-size: 30px; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; margin: 4px 0 2px; overflow-wrap: anywhere; }
+  .tile .v small { font-size: 15px; font-weight: 500; color: var(--ink2); margin-left: 2px; letter-spacing: 0; }
+  .tile .s { font-size: 12.5px; color: var(--ink2); }
+  .tile.gold .v { background: linear-gradient(180deg, #FFE27A, #FFB020); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+  .sum { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .sum span { font-size: 13px; padding: 6px 11px; border-radius: 999px; background: var(--fill); color: var(--ink2); }
+  .sum b { color: var(--ink); font-weight: 600; }
+
+  .awards { display: grid; gap: 10px; }
+  .award { --a: #CD7F32; --a2: #8C5A24; display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 12px 14px 12px 12px; border-radius: 18px; background: linear-gradient(120deg, color-mix(in srgb, var(--a) 14%, #1b1b1e), #1b1b1e 70%); border: 1px solid color-mix(in srgb, var(--a) 30%, transparent); }
+  .award.silver { --a: #C7CEDA; --a2: #8791A3; }
+  .award.gold { --a: #FFD60A; --a2: #E09A00; }
+  .award.legend { --a: #D084FF; --a2: #FF5E9C; background: linear-gradient(120deg, rgba(208,132,255,.18), rgba(255,94,156,.1) 55%, #1b1b1e); }
+  .medal { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--a) 90%, #fff), var(--a) 45%, var(--a2)); box-shadow: inset 0 0 0 2px rgba(255,255,255,.25), 0 6px 16px color-mix(in srgb, var(--a) 35%, transparent); }
+  .medal svg { width: 26px; height: 26px; fill: none; stroke: #1a1203; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; opacity: .85; }
+  .award.legend .medal svg { stroke: #fff; opacity: 1; }
+  .a-body { min-width: 0; display: grid; gap: 5px; }
+  .a-title { font-size: 16px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+  .pips { display: flex; gap: 3px; }
+  .pips i { width: 11px; height: 11px; clip-path: polygon(50% 0, 62% 35%, 98% 38%, 69% 59%, 79% 94%, 50% 73%, 21% 94%, 31% 59%, 2% 38%, 38% 35%); background: rgba(255,255,255,.14); }
+  .pips i.on { background: var(--a); }
+  .a-meta { font-size: 12px; color: var(--ink2); overflow-wrap: anywhere; }
+  .a-score { font-size: 22px; font-weight: 700; letter-spacing: -.02em; color: var(--a); text-align: right; line-height: 1; }
+  .a-score small { display: block; font-size: 11px; font-weight: 500; color: var(--ink2); margin-top: 4px; letter-spacing: 0; }
+
+  .kv > div { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 0; }
+  .kv > div + div { border-top: .5px solid var(--sep); }
+  .kv dt { font-size: 15px; color: var(--ink2); }
+  .kv dd { font-size: 15px; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+  .kv dd.bad { color: #FF6B60; }
+  .kv dd.good { color: #5BE17F; }
+  .kv dd small { font-size: 12.5px; font-weight: 400; color: var(--ink2); margin-left: 4px; }
+
+  .scale { position: relative; height: 8px; border-radius: 4px; margin: 14px 0 6px; background: linear-gradient(90deg, #FF453A, #FF9F0A 40%, #FFD60A 60%, #30D158); }
+  .scale i { position: absolute; top: 50%; width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 3px solid #121214; transform: translate(-50%, -50%); box-shadow: 0 2px 8px rgba(0,0,0,.5); }
+  .scale-l { display: flex; justify-content: space-between; font-size: 11px; color: var(--ink2); }
+
+  .wl { display: flex; height: 10px; border-radius: 5px; overflow: hidden; gap: 2px; margin: 12px 0 8px; background: var(--track); }
+  .wl i { display: block; height: 100%; min-width: 0; }
+  .wl .w { background: #30D158; } .wl .d { background: #8e8e93; } .wl .l { background: #FF453A; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--ink2); }
+  .legend b { color: var(--ink); font-weight: 600; }
+  .heart { display: flex; align-items: center; gap: 14px; padding: 4px 0 2px; }
+  .heart .ico { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; background: rgba(255,69,58,.16); flex-shrink: 0; }
+  .heart b { display: block; font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+  .heart span { font-size: 13px; color: var(--ink2); }
+  .prem { background: radial-gradient(120% 120% at 0% 0%, rgba(191,90,242,.3), transparent 60%), linear-gradient(160deg, #241a2e, #161618); border-color: rgba(191,90,242,.35); }
+  .prem.base { background: radial-gradient(120% 120% at 0% 0%, rgba(255,214,10,.22), transparent 60%), linear-gradient(160deg, #2a2512, #161618); border-color: rgba(255,214,10,.3); }
+  .prem .t { font-size: 20px; font-weight: 700; }
+  .prem .s { font-size: 13px; color: var(--ink2); margin-top: 4px; }
+  .me { cursor: pointer; }
 </style>
 </head>
 <body>
@@ -172,7 +250,7 @@
 <header class="topbar">
   <div class="brandcard">
     <svg class="garland" viewBox="0 0 640 40" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
-      <path d="M0 4 Q40 34 80 4 Q120 34 160 4 Q200 34 240 4 Q280 34 320 4 Q360 34 400 4 Q440 34 480 4 Q520 34 560 4 Q600 34 640 4/>
+      <path d="M0 4 Q40 34 80 4 Q120 34 160 4 Q200 34 240 4 Q280 34 320 4 Q360 34 400 4 Q440 34 480 4 Q520 34 560 4 Q600 34 640 4"/>
       <circle cx="40" cy="19" r="3.2"/><circle cx="120" cy="19" r="3.2"/><circle cx="200" cy="19" r="3.2"/><circle cx="280" cy="19" r="3.2"/><circle cx="360" cy="19" r="3.2"/><circle cx="440" cy="19" r="3.2"/><circle cx="520" cy="19" r="3.2"/><circle cx="600" cy="19" r="3.2"/>
     </svg>
     <div>
@@ -285,6 +363,47 @@
       <p class="caption" id="w-note"></p>
     </article>
   </section>
+  <!-- ПРОФИЛЬ -->
+  <section role="tabpanel" data-panel="profile" class="stack" hidden>
+    <article class="card pf-hero" id="pf-hero"></article>
+    <div class="pf-tiles" id="pf-tiles"></div>
+
+    <article class="card">
+      <header class="card-head"><h2>Награды</h2><span class="peak" id="aw-peak"></span></header>
+      <div class="sum" id="aw-sum"></div>
+      <div class="awards" id="aw-list"></div>
+    </article>
+
+    <article class="card">
+      <header class="card-head"><h2>Репутация</h2><span class="peak" id="rep-peak"></span></header>
+      <div class="scale"><i id="rep-mark" style="left:50%"></i></div>
+      <div class="scale-l"><span>1</span><span>5</span><span>10</span></div>
+      <dl class="kv" id="rep-kv"></dl>
+    </article>
+
+    <article class="card">
+      <header class="card-head"><h2>Личное</h2></header>
+      <div id="pf-love"></div>
+    </article>
+
+    <article class="card">
+      <header class="card-head"><h2>Крестики-нолики</h2><span class="peak" id="g-peak"></span></header>
+      <div class="wl" id="g-bar"></div>
+      <div class="legend" id="g-legend"></div>
+    </article>
+
+    <article class="card">
+      <header class="card-head"><h2>Служба и порядок</h2></header>
+      <dl class="kv" id="pf-service"></dl>
+    </article>
+
+    <article class="card">
+      <header class="card-head"><h2>Финансы</h2></header>
+      <dl class="kv" id="pf-finance"></dl>
+    </article>
+
+    <article class="card prem" id="pf-prem" hidden></article>
+  </section>
 </main>
 
 <footer class="foot" id="foot">
@@ -297,6 +416,7 @@
   <button class="tab" role="tab" data-view="ratings" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M4.5 20v-7h4.5v7M9 20V6h6v14M15 20v-10h4.5v10"/></svg>Рейтинги</button>
   <button class="tab" role="tab" data-view="words" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 3.5v-3.5H5a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2z"/></svg>Слова</button>
   <button class="tab" role="tab" data-view="wallet" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="3.5"/><path d="M3 10.5h18M16.5 15h1.5"/></svg>Кошелёк</button>
+  <button class="tab" role="tab" data-view="profile" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c.6-3.8 3.7-6 7.5-6s6.9 2.2 7.5 6"/></svg>Профиль</button>
 </nav>
 
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -624,8 +744,185 @@
     $('me-rank').textContent = u.rank ? '#' + u.rank : '';
   }
 
+
+  /* ───────── Профиль ───────── */
+  const MEDAL = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="5.5"/><path d="M8.7 9.6 6 3h4l2 4M15.3 9.6 18 3h-4l-2 4"/><path d="m12 11.8.9 1.8 2 .3-1.4 1.4.3 2-1.8-.9-1.8.9.3-2-1.4-1.4 2-.3z"/></svg>';
+  function fmtDate(s) {
+    if (!s) return '';
+    const d = new Date(/[TZ]/.test(s) ? s : String(s).replace(' ', 'T') + 'Z');
+    return isNaN(d) ? '' : d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
+  }
+  const awardTier = n => (n >= 10 ? 'legend' : n >= 7 ? 'gold' : n >= 4 ? 'silver' : 'bronze');
+  const AWARD_TIER_NAME = { bronze: 'бронза', silver: 'серебро', gold: 'золото', legend: 'легенда' };
+
+  function tile(k, v, unit, sub, cls) {
+    const t = el('div', 'tile' + (cls ? ' ' + cls : ''));
+    const val = el('div', 'v', v);
+    if (unit) val.append(el('small', '', unit));
+    t.append(el('div', 'k', k), val, el('div', 's', sub || ''));
+    return t;
+  }
+  function kv(host, rows) {
+    host.textContent = '';
+    rows.forEach(r => {
+      const row = el('div');
+      const dd = el('dd', r[2] || '', r[1]);
+      if (r[3]) dd.append(el('small', '', r[3]));
+      row.append(el('dt', '', r[0]), dd);
+      host.append(row);
+    });
+  }
+
+  function renderProfile() {
+    const d = state.data, p = d.profile, u = d.user, coin = d.overview.coin_name;
+    if (!p) return;
+
+    // Шапка профиля
+    const hero = $('pf-hero');
+    hero.className = 'card pf-hero tier-' + p.tier;
+    hero.textContent = '';
+    const tu = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+    const ring = el('div', 'pf-ring');
+    ring.append(avatar(u.name, 'xl', u.photo_url || (tu && tu.photo_url)));
+    const info = el('div', 'pf-info');
+    info.append(el('h2', 'pf-name', u.name));
+    const pills = el('div', 'pf-pills');
+    pills.append(el('span', 'pill pos', p.position));
+    (p.badges || []).forEach(b => pills.append(el('span', 'pill ' + b.kind, b.icon + ' ' + b.label)));
+    if (p.custom_title || p.custom_badge) {
+      pills.append(el('span', 'pill custom', ((p.custom_badge || '') + ' ' + (p.custom_title || '')).trim()));
+    }
+    info.append(pills);
+    const meta = el('div', 'pf-meta');
+    if (p.login) { const r = el('div', '', 'Логин: '); r.append(el('b', '', p.login)); meta.append(r); }
+    const reg = fmtDate(p.registered);
+    if (reg) { const r = el('div', '', 'В боте с '); r.append(el('b', '', reg)); meta.append(r); }
+    if (meta.children.length) info.append(meta);
+    hero.append(ring, info);
+
+    // Плитки
+    const tiles = $('pf-tiles');
+    tiles.textContent = '';
+    tiles.append(
+      tile('Сообщений', num(u.messages), '', u.rank ? u.rank + '-е место в чате' : 'пока без места'),
+      tile('Репутация', String(p.reputation.score).replace('.', ','), '/10',
+        '+' + num(p.reputation.plus) + ' · −' + num(p.reputation.minus)),
+      tile('Аура', num(p.aura.value), '',
+        p.aura.rank ? p.aura.rank + '-е место из ' + num(p.aura.total) : 'ещё не набрана'),
+      tile('Награды', num(p.awards.stars), '★',
+        num(p.awards.count) + ' ' + plural(p.awards.count, ['награда', 'награды', 'наград']), 'gold')
+    );
+
+    // Награды
+    const aw = p.awards;
+    $('aw-peak').textContent = aw.count ? 'лучшая — ' + aw.best + '/10' : '';
+    const sum = $('aw-sum'); sum.textContent = '';
+    if (aw.count) {
+      [['Получено', num(aw.count)], ['Всего звёзд', num(aw.stars) + ' ★'],
+       ['В среднем', (aw.stars / aw.count).toFixed(1).replace('.', ',') + ' ★']].forEach(x => {
+        const sp = el('span', '', x[0] + ' '); sp.append(el('b', '', x[1])); sum.append(sp);
+      });
+    }
+    sum.hidden = !aw.count;
+    const list = $('aw-list'); list.textContent = '';
+    if (!aw.items.length) {
+      list.append(el('div', 'empty', 'Пока наград нет. Их выдают админ и комиссары за заслуги в чате.'));
+    }
+    aw.items.forEach(a => {
+      const tier = awardTier(a.stars);
+      const row = el('div', 'award ' + tier);
+      const medal = el('div', 'medal'); medal.innerHTML = MEDAL;      // статичная иконка, без пользовательских данных
+      const body = el('div', 'a-body');
+      body.append(el('div', 'a-title', a.title));
+      const pips = el('div', 'pips');
+      for (let i = 0; i < 10; i++) pips.append(el('i', i < a.stars ? 'on' : ''));
+      const metaParts = [];
+      if (a.issued_by) metaParts.push('выдал ' + a.issued_by);
+      const dt = fmtDate(a.date); if (dt) metaParts.push(dt);
+      body.append(pips, el('div', 'a-meta', metaParts.join(' · ')));
+      const sc = el('div', 'a-score', a.stars + '/10');
+      sc.append(el('small', '', AWARD_TIER_NAME[tier]));
+      row.append(medal, body, sc);
+      list.append(row);
+    });
+
+    // Репутация
+    const r = p.reputation;
+    $('rep-peak').textContent = r.total ? num(r.total) + ' ' + plural(r.total, ['голос', 'голоса', 'голосов']) : 'голосов пока нет';
+    $('rep-mark').style.left = Math.max(0, Math.min(100, (r.score - 1) / 9 * 100)) + '%';
+    kv($('rep-kv'), [
+      ['Оценка', String(r.score).replace('.', ',') + ' из 10'],
+      ['Голоса «за»', num(r.plus), 'good'],
+      ['Голоса «против»', num(r.minus), r.minus ? 'bad' : ''],
+    ]);
+
+    // Личное
+    const love = $('pf-love'); love.textContent = '';
+    const heart = el('div', 'heart');
+    const ico = el('div', 'ico', p.marriage ? '💍' : '💔');
+    const txt = el('div');
+    if (p.marriage) {
+      txt.append(el('b', '', 'В браке с ' + p.marriage.partner));
+      const since = fmtDate(p.marriage.since);
+      txt.append(el('span', '', [since && 'с ' + since, p.marriage.xp ? num(p.marriage.xp) + ' XP' : '',
+        p.marriage.forced ? 'принудительный брак' : ''].filter(Boolean).join(' · ') || 'Семья в чате'));
+    } else {
+      txt.append(el('b', '', 'Не состоит в браке'));
+      txt.append(el('span', '', p.divorces ? 'Разводов: ' + num(p.divorces) : 'Пока свободен(а)'));
+    }
+    heart.append(ico, txt); love.append(heart);
+
+    // Игры
+    const g = p.games, played = g.wins + g.losses + g.draws;
+    $('g-peak').textContent = played ? 'побед ' + Math.round(g.wins / played * 100) + '%' : 'не играл(а)';
+    const bar = $('g-bar'); bar.textContent = '';
+    if (played) {
+      [['w', g.wins], ['d', g.draws], ['l', g.losses]].forEach(x => {
+        if (!x[1]) return;
+        const i = el('i', x[0]); i.style.flex = String(x[1]); bar.append(i);
+      });
+    }
+    const lg = $('g-legend'); lg.textContent = '';
+    [['Победы', g.wins], ['Ничьи', g.draws], ['Поражения', g.losses], ['Сыграно', played]].forEach(x => {
+      const sp = el('span', '', x[0] + ' '); sp.append(el('b', '', num(x[1]))); lg.append(sp);
+    });
+
+    // Служба и порядок
+    const sv = p.service;
+    kv($('pf-service'), [
+      ['Предупреждения', num(sv.warn_active), sv.warn_active ? 'bad' : 'good', 'всего ' + num(sv.warn_total)],
+      ['Жалоб получено', num(sv.complaints_against), sv.complaints_against ? 'bad' : ''],
+      ['Жалоб подано', num(sv.complaints_by)],
+      ['Мутов выдано', num(sv.mutes_issued)],
+      ['Подано репортов', num(sv.reports_made)],
+      ['Проведено судов', num(sv.courts_held)],
+    ]);
+
+    // Финансы
+    const f = p.finance;
+    kv($('pf-finance'), [
+      ['Баланс', num(u.balance), '', coin],
+      ['Сберкнижка', num(f.savings), '', coin],
+      ['Кредит', num(f.credit), f.credit ? 'bad' : '', coin],
+      ['Токены ИИ', num(f.ai_tokens)],
+      ['Создано монет', num(f.coins_created)],
+    ]);
+
+    // Premium
+    const pr = $('pf-prem');
+    pr.hidden = !p.premium;
+    if (p.premium) {
+      const pro = p.premium.plan === 'pro';
+      pr.className = 'card prem' + (pro ? '' : ' base');
+      pr.textContent = '';
+      pr.append(el('div', 't', pro ? '💎 Premium Pro' : '🤑 Premium Base'));
+      const till = fmtDate(p.premium.until);
+      pr.append(el('div', 's', till ? 'Активна до ' + till : 'Подписка активна'));
+    }
+  }
+
   function render() {
-    renderMe(); renderOverview(); renderRatings(); renderWords(); renderWallet();
+    renderMe(); renderOverview(); renderRatings(); renderWords(); renderWallet(); renderProfile();
     renderCharts();
     state.animate = false;               // анимация сборки графика только при первом показе и по клику
     $('updated').textContent = 'Обновлено в ' + state.data.updated_at;
@@ -702,6 +999,7 @@
   }
   document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => setView(t.dataset.view)));
 
+  $('me').addEventListener('click', () => setView('profile'));
   $('refresh').addEventListener('click', load);
   $('notice-retry').addEventListener('click', load);
 
